@@ -1,0 +1,4 @@
+# The dfo skill explains how the DFO tools work together and applies to every
+# conversation, so it attaches to no graph node.
+applies_to: []
+sources: []

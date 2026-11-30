@@ -24,4 +24,5 @@ domains:
     - debt-concepts
     - debt-profile
     - debt-sustainability
-uncategorised: []
+uncategorised:
+  - dfo

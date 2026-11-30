@@ -31,6 +31,10 @@ This repository is under active development. Interfaces, schemas, and data may c
 - `debt-profile`: what a country owes, to whom, on what terms, and what it pays each year.
 - `debt-sustainability`: the IMF and World Bank frameworks, with the IMF's risk ratings for low-income countries.
 
+### The DFO tools
+
+- `dfo`: how the DFO MCP server's tools fit together, from search to a cited figure or chart.
+
 ## What you can ask
 
 - "Should I use grant equivalents or gross disbursements to compare Japan's and France's ODA effort?" (`oda-measures`)
@@ -58,7 +62,7 @@ Every route below installs from this repository.
 
 - Any other assistant that reads the Agent Skills format takes one skill at a time. Copy a folder from `skills/` into that assistant's skills directory, or zip it and upload it in the assistant's skills settings.
 
-The plugin also connects the DFO MCP server at `https://developmentfinance.org/mcp`, which serves the data these skills explain. The skills themselves are text and work without it.
+The plugin also connects the DFO MCP server at `https://developmentfinance.org/mcp`, which serves the data these skills explain. Every skill but `dfo` is text that works without it.
 
 A plugin install updates from this repository. A copied folder or zip stays as it was on the day you took it.
 
