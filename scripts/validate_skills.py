@@ -672,6 +672,18 @@ def validate_shared_rules(skills_root: Path) -> list[Finding]:
     return findings
 
 
+def _quote_hint(value: object) -> str:
+    """Tell the author to quote a front matter scalar that YAML read as a non-string.
+
+    fastmcp's read_skill compares the YAML-parsed front matter with the
+    Skills API entry, which carries every value as a string, so an unquoted
+    ``1.10``, ``yes``, ``null`` or date makes the read fail.
+    """
+    if isinstance(value, dict | list):
+        return ""
+    return f"; YAML read it as {type(value).__name__}, so quote the value to make it a string"
+
+
 def _string_field(
     fields: dict, key: str, findings: list[Finding], path: str, *, null_as_empty: bool = False
 ) -> str | None:
@@ -703,7 +715,7 @@ def _string_field(
             20,
             "ERROR",
             path,
-            f"front matter '{key}' must be a plain YAML string, got {type(value).__name__}",
+            f"front matter '{key}' must be a plain YAML string, got {type(value).__name__}{_quote_hint(value)}",
         )
     )
     return None
@@ -1131,7 +1143,7 @@ def validate_skill(skill_dir: Path, repo_root: Path) -> list[Finding]:
                             "ERROR",
                             rel(skill_md),
                             f"front matter 'metadata' entry {mkey!r}: {mvalue!r} is not a "
-                            "string key with a string value",
+                            f"string key with a string value{_quote_hint(mvalue if isinstance(mkey, str) else mkey)}",
                         )
                     )
             advertised = metadata.get(ADVERTISED_KEY)
