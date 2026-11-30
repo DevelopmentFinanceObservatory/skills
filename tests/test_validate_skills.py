@@ -465,6 +465,31 @@ class ValidateSkillsTests(unittest.TestCase):
         findings, _ = run(self.skills_root)
         self.assertEqual(errors_with_rule(findings, 21), [])
 
+    def test_rule21_dfo_advertised_true_is_fine(self):
+        skill_md = (
+            "---\nname: advertised\ndescription: >-\n  Some description text.\n"
+            'metadata:\n  dfo-advertised: "true"\n---\n\nBody.\n'
+        )
+        make_skill(self.skills_root, "advertised", skill_md=skill_md)
+        findings, _ = run(self.skills_root)
+        self.assertEqual(errors_with_rule(findings, 21), [])
+        self.assertEqual(warnings_with_rule(findings, 15), [])
+
+    def test_rule21_dfo_advertised_other_values_are_errors(self):
+        # data-mcp lists a skill only for the exact string "true". YAML's bare
+        # true is a bool and fails the string check as well.
+        for index, value in enumerate(('"True"', '"yes"', '"false"', "true", '""')):
+            with self.subTest(value=value):
+                name = f"bad-flag-{index}"
+                skill_md = (
+                    f"---\nname: {name}\ndescription: >-\n  Some description text.\n"
+                    f"metadata:\n  dfo-advertised: {value}\n---\n\nBody.\n"
+                )
+                make_skill(self.skills_root, name, skill_md=skill_md)
+                findings, _ = run(self.skills_root)
+                hits = [hit for hit in errors_with_rule(findings, 21) if name in hit.path]
+                self.assertGreaterEqual(len(hits), 1)
+
     def test_allowed_tools_stays_a_space_separated_string_not_a_list(self):
         # allowed-tools is handled as the spec defines it: a plain
         # space-separated string, checked as a string rather than coerced

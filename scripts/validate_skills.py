@@ -135,11 +135,16 @@ COMPATIBILITY_MAX_LEN = 500
 # The six frontmatter fields the Agent Skills spec defines:
 # https://agentskills.io/specification#frontmatter
 SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-# Of those six, the three CONTRIBUTING.md's "Format" section says do the work.
+# Of those six, the four CONTRIBUTING.md's "Format" section says do the work.
 # A key outside SPEC_KEYS is an error (the spec doesn't define it); a key inside
 # SPEC_KEYS but outside DOCUMENTED_KEYS is spec-legal but departs from what this
 # repo's own docs commit to, so it is a warning rather than an error.
-DOCUMENTED_KEYS = {"name", "description", "license"}
+DOCUMENTED_KEYS = {"name", "description", "license", "metadata"}
+# The metadata key dfo-ai's data-mcp reads to decide which skills it lists in
+# resources/list and skills/list. Any value but ADVERTISED_VALUE leaves the
+# skill unlisted without an error on the server, so the validator rejects it.
+ADVERTISED_KEY = "dfo-advertised"
+ADVERTISED_VALUE = "true"
 # The licence of every skill in this repository (an SPDX id), which each
 # SKILL.md names in its own front matter (rule 54).
 LICENSE_ID = "CC-BY-4.0"
@@ -942,7 +947,7 @@ def validate_skill(skill_dir: Path, repo_root: Path) -> list[Finding]:
                 "WARNING",
                 rel(skill_md),
                 f"front matter key '{key}' is allowed by the Agent Skills spec, but CONTRIBUTING.md's "
-                "'Format' section documents only 'name', 'description' and 'license'",
+                "'Format' section documents only 'name', 'description', 'license' and 'metadata'",
             )
         )
 
@@ -1129,6 +1134,18 @@ def validate_skill(skill_dir: Path, repo_root: Path) -> list[Finding]:
                             "string key with a string value",
                         )
                     )
+            advertised = metadata.get(ADVERTISED_KEY)
+            if ADVERTISED_KEY in metadata and advertised != ADVERTISED_VALUE:
+                findings.append(
+                    Finding(
+                        21,
+                        "ERROR",
+                        rel(skill_md),
+                        f"front matter 'metadata' key '{ADVERTISED_KEY}' must be exactly "
+                        f"'{ADVERTISED_VALUE}' (got {advertised!r}); data-mcp leaves the skill "
+                        "unlisted for any other value",
+                    )
+                )
 
     for entry in sorted(skill_dir.iterdir()):
         if entry.is_file() and entry.name != "SKILL.md" and entry.suffix.lower() == ".md":

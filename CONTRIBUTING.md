@@ -20,11 +20,12 @@ To add a skill:
 
 ## Format
 
-Each skill directory holds a `SKILL.md` with YAML front matter, following the [Agent Skills](https://agentskills.io/specification) convention so that any agent can load it. It uses three fields:
+Each skill directory holds a `SKILL.md` with YAML front matter, following the [Agent Skills](https://agentskills.io/specification) convention so that any agent can load it. It uses these fields:
 
 - `name`, matching the directory name.
 - `description`, the text discovery matches against. It says what expertise the skill carries and when an agent should load it.
 - `license`, always `CC-BY-4.0`. A skill downloaded on its own has no `LICENSE` file beside it, so each skill names its licence itself.
+- `metadata`, optional, a map from string keys to string values that the Agent Skills spec reserves for the publisher. One key has meaning: `dfo-advertised: "true"` makes the DFO data server list the skill to every conversation. The value must be exactly the string `"true"`, and the validator rejects any other, because the server leaves such a skill unlisted without an error. Every conversation pays for each listed skill, so reserve the flag for skills every conversation needs. Every other skill reaches a model when `search` names it, and the model reads it by id.
 
 Supporting files such as reference tables and longer method notes sit in a `references/` directory inside the skill. `SKILL.md` points at each one with a relative Markdown link whose label is the path, such as `[references/flow-types.md](references/flow-types.md)`, and says when to read it. The agent loads the cheap summary first and the heavy material on demand.
 
