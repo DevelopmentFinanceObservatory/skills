@@ -428,15 +428,31 @@ class ValidateSkillsTests(unittest.TestCase):
     # must be checked explicitly.
 
     def test_rule21_metadata_with_non_string_value_is_an_error(self):
-        skill_md = (
-            "---\nname: bad-metadata\ndescription: >-\n  Some description text.\n"
-            "metadata: {tags: [oda, flows]}\n---\n\nBody.\n"
-        )
-        make_skill(self.skills_root, "bad-metadata", skill_md=skill_md)
-        findings, _ = run(self.skills_root)
-        hits = errors_with_rule(findings, 21)
-        self.assertEqual(len(hits), 1)
-        self.assertIn("tags", hits[0].message)
+        # A list, and every scalar YAML reads as a number, bool, null or date
+        # (fastmcp's read_skill compares against string-only Skills API
+        # entries, so these must be quoted).
+        rows = {
+            "tags": "[oda, flows]",
+            "version": "1.10",
+            "draft": "yes",
+            "reviewed": "2026-01-31",
+            "owner": "",
+            "count": "3",
+        }
+        for index, (key, value) in enumerate(rows.items()):
+            with self.subTest(key=key):
+                name = f"bad-metadata-{index}"
+                skill_md = (
+                    f"---\nname: {name}\ndescription: >-\n  Some description text.\n"
+                    f"metadata:\n  {key}: {value}\n---\n\nBody.\n"
+                )
+                make_skill(self.skills_root, name, skill_md=skill_md)
+                findings, _ = run(self.skills_root)
+                hits = [h for h in errors_with_rule(findings, 21) if name in h.path]
+                self.assertEqual(len(hits), 1)
+                self.assertIn(key, hits[0].message)
+                # A scalar gets the quote hint; a list has no quoted form.
+                self.assertEqual("quote the value" in hits[0].message, key != "tags")
 
     def test_rule21_metadata_with_non_string_key_is_an_error(self):
         skill_md = (
@@ -464,6 +480,31 @@ class ValidateSkillsTests(unittest.TestCase):
         make_skill(self.skills_root, "good-metadata", skill_md=skill_md)
         findings, _ = run(self.skills_root)
         self.assertEqual(errors_with_rule(findings, 21), [])
+
+    def test_rule21_dfo_advertised_true_is_fine(self):
+        skill_md = (
+            "---\nname: advertised\ndescription: >-\n  Some description text.\n"
+            'metadata:\n  dfo-advertised: "true"\n---\n\nBody.\n'
+        )
+        make_skill(self.skills_root, "advertised", skill_md=skill_md)
+        findings, _ = run(self.skills_root)
+        self.assertEqual(errors_with_rule(findings, 21), [])
+        self.assertEqual(warnings_with_rule(findings, 15), [])
+
+    def test_rule21_dfo_advertised_other_values_are_errors(self):
+        # data-mcp lists a skill only for the exact string "true". YAML's bare
+        # true is a bool and fails the string check as well.
+        for index, value in enumerate(('"True"', '"yes"', '"false"', "true", '""')):
+            with self.subTest(value=value):
+                name = f"bad-flag-{index}"
+                skill_md = (
+                    f"---\nname: {name}\ndescription: >-\n  Some description text.\n"
+                    f"metadata:\n  dfo-advertised: {value}\n---\n\nBody.\n"
+                )
+                make_skill(self.skills_root, name, skill_md=skill_md)
+                findings, _ = run(self.skills_root)
+                hits = [hit for hit in errors_with_rule(findings, 21) if name in hit.path]
+                self.assertGreaterEqual(len(hits), 1)
 
     def test_allowed_tools_stays_a_space_separated_string_not_a_list(self):
         # allowed-tools is handled as the spec defines it: a plain
