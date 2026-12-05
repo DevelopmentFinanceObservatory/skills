@@ -1,8 +1,7 @@
 # Weekly updates for the workflow actions and the Python packages in
-# requirements-dev.txt and requirements-ontology.txt. A release becomes
-# eligible seven days after it is published, so a compromised release has a
-# week to be caught and pulled before it reaches CI. A security fix younger
-# than that waits for the cooldown or needs a manual update.
+# requirements-dev.txt and requirements-ontology.txt. A version update waits
+# until the release is seven days old, so a compromised release has a week to
+# be caught and pulled before it reaches CI. Security updates skip the wait.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -24,3 +23,8 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    # The ontology declares uv_build>=0.11.29,<0.12 as its build backend, and
+    # CI builds it without isolation, so pip does not enforce that range.
+    ignore:
+      - dependency-name: uv-build
+        versions: [">=0.12"]

@@ -34,9 +34,9 @@ on:
   workflow_dispatch: {}
 
 # A new push to a pull request cancels its running checks. Each push to dev or
-# main runs in full under its own SHA.
+# main, and each manual run, runs in full under its own event and SHA.
 concurrency:
-  group: validate-skills-${{ github.event.pull_request.number || github.sha }}
+  group: validate-skills-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -88,7 +88,8 @@ jobs:
 
   # actionlint runs from its image, pinned by multi-arch index digest, and
   # zizmor by release. zizmor runs offline, so the gate depends on no outside
-  # advisory data.
+  # advisory data. Dependabot ignores both pins. docs/development.md says how
+  # to bump them.
   workflow-lint:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
