@@ -19,9 +19,6 @@ updates:
         applies-to: version-updates
         update-types: [major]
         patterns: ["*"]
-      github-actions-security:
-        applies-to: security-updates
-        patterns: ["*"]
 
   - package-ecosystem: pip
     directory: /
