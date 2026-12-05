@@ -37,16 +37,41 @@ python scripts/build_chatgpt_plugin.py
 
 ## CI
 
-`.github/workflows/validate-skills.yml` runs the validator's tests and the validator on every push to `dev` or `main` and on every pull request once it is ready for review. A draft pull request runs no job.
+`.github/workflows/validate-skills.yml` runs on every push to `dev` or `main` and on every pull request once it is ready for review. A draft pull request runs no job, and a new push to a pull request cancels its earlier run. The workflow has three jobs:
 
-The job also compiles the DFO ontology and fails an `applies_to` entry that is not a node in it. It installs the compiler from the public `DevelopmentFinanceObservatory/ontology` repository at the commit named by `DFO_ONTOLOGY_REF` in the workflow file. Move that commit to pick up ontology changes.
+- `validate` runs the validator's tests and the validator.
+- `workflow-lint` runs actionlint and zizmor over `.github/`.
+- `ci` passes only when both pass. It is the one check the branch rulesets require.
 
-To run the ontology check locally, install the compiler at that commit, compile the ontology, and pass the result to the validator.
+`validate` also compiles the DFO ontology and fails an `applies_to` entry that is not a node in it. It installs the compiler from the public `DevelopmentFinanceObservatory/ontology` repository at the commit named by `DFO_ONTOLOGY_REF` in the workflow file, with `--no-deps`. The compiler's dependencies and its build backend come from `requirements-ontology.txt`, which pins each one by version and hash. `pip check` fails the job when the compiler needs a package the file lacks.
+
+To pick up ontology changes, move `DFO_ONTOLOGY_REF`, then compile `requirements-ontology.txt` again with uv. The command reads the commit from the workflow file and leaves out any release younger than seven days.
 
 ```bash
+ref=$(sed -n 's/^  DFO_ONTOLOGY_REF: //p' .github/workflows/validate-skills.yml)
+printf 'dfo_ontology @ git+https://github.com/DevelopmentFinanceObservatory/ontology@%s\nuv_build>=0.11.29,<0.12\n' "$ref" \
+  | uv pip compile - --python-version 3.13 --generate-hashes --no-emit-package dfo-ontology --exclude-newer "7 days" --custom-compile-command "the commands under CI in docs/development.md" --output-file requirements-ontology.txt
+```
+
+The `uv_build` range is the ontology's own `build-system.requires`. Copy it again if the ontology changes it.
+
+To run the ontology check locally, install the compiler the same way, compile the ontology, and pass the result to the validator.
+
+```bash
+pip install --require-hashes -r requirements-ontology.txt
+pip install --no-deps --no-build-isolation "git+https://github.com/DevelopmentFinanceObservatory/ontology@$ref"
 dfo-ontology compile --bench prod --output dfo.mcf
 python scripts/validate_skills.py --ontology-mcf dfo.mcf
 ```
+
+To lint the workflows locally, run the same pinned tools as `workflow-lint`.
+
+```bash
+docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+uvx zizmor==1.33.1 --offline .github
+```
+
+Dependabot proposes weekly updates to the workflow actions and to both requirements files. A release becomes eligible seven days after it is published. A security fix younger than that waits for the cooldown or needs a manual update.
 
 ## What the validator enforces
 

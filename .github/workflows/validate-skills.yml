@@ -1,5 +1,6 @@
 # Validates every skill bundle under skills/ and internal/skills/ on each push to
-# dev or main and on each pull request that is ready for review.
+# dev or main and on each pull request that is ready for review, and lints the
+# workflows themselves.
 #
 # The checks live in scripts/validate_skills.py and enforce what CONTRIBUTING.md's
 # Format section commits to: the front matter fields, the references/ layout,
@@ -14,7 +15,11 @@
 # Each skill's attachments.yaml names ontology nodes, so the job also compiles
 # the DFO ontology and checks every 'applies_to' entry is a node in it. The
 # ontology repository is public, so the job installs it without a token.
-# DFO_ONTOLOGY_REF pins the ontology commit the check runs against.
+# DFO_ONTOLOGY_REF pins the ontology commit the check runs against, and
+# requirements-ontology.txt pins its dependencies and build backend by hash.
+#
+# The `ci` job waits for the others and is the one check to require in the
+# branch rulesets.
 #
 # A draft pull request runs no job. `ready_for_review` is in the types so that
 # marking it ready starts the run. Without it, the skipped job would stand as a
@@ -28,6 +33,15 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch: {}
 
+# A new push to a pull request cancels its running checks. Each push to dev or
+# main runs in full under its own SHA.
+concurrency:
+  group: validate-skills-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 env:
   DFO_ONTOLOGY_REF: 56a4d77084ab15f0814bdaae1dc39d5d97ee6355
 
@@ -35,12 +49,16 @@ jobs:
   validate:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+      # No job here pushes, so none keeps the token in .git/config.
       - name: Check out the repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -50,11 +68,56 @@ jobs:
       - name: Test the validator
         run: python -m unittest discover
 
+      # The ontology's dependencies and its build backend come from
+      # requirements-ontology.txt, checked by hash. The ontology itself is
+      # pinned by commit, so pip installs it without resolving anything more.
+      # A dependency the ontology adds at a new commit is missing here, and
+      # `pip check` fails the job until requirements-ontology.txt is compiled
+      # again (docs/development.md has the command).
       - name: Install the DFO ontology compiler
-        run: pip install "git+https://github.com/DevelopmentFinanceObservatory/ontology@${DFO_ONTOLOGY_REF}"
+        run: |
+          pip install --require-hashes -r requirements-ontology.txt
+          pip install --no-deps --no-build-isolation "git+https://github.com/DevelopmentFinanceObservatory/ontology@${DFO_ONTOLOGY_REF}"
+          pip check
 
       - name: Compile the DFO ontology
         run: dfo-ontology compile --bench prod --output "$RUNNER_TEMP/ontology/dfo.mcf"
 
       - name: Validate every skill
         run: python scripts/validate_skills.py --ontology-mcf "$RUNNER_TEMP/ontology/dfo.mcf"
+
+  # actionlint runs from its image, pinned by multi-arch index digest, and
+  # zizmor by release. zizmor runs offline, so the gate depends on no outside
+  # advisory data.
+  workflow-lint:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: >-
+          docker run --rm --volume "$PWD:/repo" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: zizmor
+        run: pipx run --spec zizmor==1.33.1 zizmor --offline .github
+
+  # The check the branch rulesets require. A skipped required check counts as
+  # passed, so this job carries no condition beyond the draft one, and it fails
+  # when any job it needs failed, was cancelled or was skipped.
+  ci:
+    if: always() && github.event.pull_request.draft != true
+    needs: [validate, workflow-lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(. == "success")' <<< "$RESULTS"
