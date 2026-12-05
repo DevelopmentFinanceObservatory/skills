@@ -11,7 +11,16 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      actions:
+      github-actions-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+      github-actions-major:
+        applies-to: version-updates
+        update-types: [major]
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
         patterns: ["*"]
 
   - package-ecosystem: pip
@@ -21,7 +30,16 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      python:
+      pip-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+      pip-major:
+        applies-to: version-updates
+        update-types: [major]
+        patterns: ["*"]
+      pip-security:
+        applies-to: security-updates
         patterns: ["*"]
     # The ontology declares uv_build>=0.11.29,<0.12 as its build backend, and
     # CI builds it without isolation, so pip does not enforce that range.
