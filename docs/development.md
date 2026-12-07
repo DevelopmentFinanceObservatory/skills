@@ -37,16 +37,50 @@ python scripts/build_chatgpt_plugin.py
 
 ## CI
 
-`.github/workflows/validate-skills.yml` runs the validator's tests and the validator on every push to `dev` or `main` and on every pull request once it is ready for review. A draft pull request runs no job.
+`.github/workflows/validate-skills.yml` runs on every push to `dev` or `main` and on every pull request once it is ready for review. A draft pull request runs no job, and a new push to a pull request cancels its earlier run. The workflow has three jobs:
 
-The job also compiles the DFO ontology and fails an `applies_to` entry that is not a node in it. It installs the compiler from the public `DevelopmentFinanceObservatory/ontology` repository at the commit named by `DFO_ONTOLOGY_REF` in the workflow file. Move that commit to pick up ontology changes.
+- `validate` runs the validator's tests and the validator.
+- `workflow-lint` runs actionlint and zizmor over `.github/`.
+- `ci` passes only when both pass. It is the one check the branch rulesets require.
 
-To run the ontology check locally, install the compiler at that commit, compile the ontology, and pass the result to the validator.
+`validate` also compiles the DFO ontology and fails an `applies_to` entry that is not a node in it. It installs the compiler from the public `DevelopmentFinanceObservatory/ontology` repository at the commit named by `DFO_ONTOLOGY_REF` in the workflow file, with `--no-deps`. The compiler's dependencies and its build backend come from `requirements-ontology.txt`, which pins each one by version and hash. `pip check` fails the job when the compiler needs a package the file lacks.
+
+To pick up ontology changes, move `DFO_ONTOLOGY_REF`, then compile `requirements-ontology.txt` again with uv. The command reads the commit from the workflow file, resolves for Linux as CI does, and leaves out any release younger than seven days.
 
 ```bash
+ref=$(sed -nE 's/^[[:space:]]*DFO_ONTOLOGY_REF:[[:space:]]*"?([0-9a-f]{40})"?$/\1/p' .github/workflows/validate-skills.yml)
+: "${ref:?DFO_ONTOLOGY_REF not found in the workflow file}"
+{
+  printf '%s\n' \
+    "# The DFO ontology compiler's dependencies and build backend, pinned by hash." \
+    "# CI installs these, then the compiler at DFO_ONTOLOGY_REF with --no-deps." \
+    "# Compile again with the commands under CI in docs/development.md."
+  printf 'dfo_ontology @ git+https://github.com/DevelopmentFinanceObservatory/ontology@%s\nuv_build>=0.11.29,<0.12\n' "$ref" \
+    | uv pip compile - --quiet --python-version 3.13 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-emit-package dfo-ontology --exclude-newer "7 days" --no-header
+} > requirements-ontology.txt
+```
+
+The `uv_build` range is the ontology's own `build-system.requires`. Copy it again if the ontology changes it, and change the matching `ignore` entry in `.github/dependabot.yml`, which keeps Dependabot inside that range. pip installs the compiler with `--no-build-isolation`, so pip skips the range check.
+
+To run the ontology check locally, install the compiler the same way, compile the ontology, and pass the result to the validator.
+
+```bash
+ref=$(sed -nE 's/^[[:space:]]*DFO_ONTOLOGY_REF:[[:space:]]*"?([0-9a-f]{40})"?$/\1/p' .github/workflows/validate-skills.yml)
+: "${ref:?DFO_ONTOLOGY_REF not found in the workflow file}"
+pip install --require-hashes -r requirements-ontology.txt
+pip install --no-deps --no-build-isolation "git+https://github.com/DevelopmentFinanceObservatory/ontology@$ref"
 dfo-ontology compile --bench prod --output dfo.mcf
 python scripts/validate_skills.py --ontology-mcf dfo.mcf
 ```
+
+To lint the workflows locally, run the same pinned tools as `workflow-lint`.
+
+```bash
+docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+uvx zizmor==1.33.1 --offline .github
+```
+
+Dependabot proposes weekly updates to the workflow actions and to both requirements files. A version update waits until the release is seven days old. A Dependabot security update skips that wait. The compile command applies the same seven-day gate to a manual refresh, so a security fix younger than that needs a shorter `--exclude-newer`. Dependabot ignores the actionlint image digest and the zizmor version, which sit inside `run:` commands, so bump those two by hand, in the workflow and in the commands above. Take the digest from `docker buildx imagetools inspect rhysd/actionlint:<version>`.
 
 ## What the validator enforces
 
