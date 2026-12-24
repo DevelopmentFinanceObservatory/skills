@@ -7,18 +7,16 @@ import shutil
 import signal
 import subprocess
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from dfo_evals.records import FaultClass, read_run
 
 from skills_evals import run as run_module
-from skills_evals.cases import TriggerCase, skill_names
+from skills_evals.cases import TriggerCase
 from skills_evals.checks import score
 from skills_evals.host import Trial
 
-ROOT = Path(__file__).parents[2]
-SKILLS = tuple(sorted(skill_names(ROOT)))
+SKILLS = ("imf-weo",)
 POSITIVE = TriggerCase(
     id="p",
     invocation="implicit",
@@ -57,18 +55,25 @@ CASES = """
 """
 
 
+def _paths(tmp_path) -> list[str]:
+    """Write a case file and a plugin with one skill, and return the arguments that use them."""
+    cases = tmp_path / "cases.yaml"
+    cases.write_text(CASES, encoding="utf-8")
+    for name in SKILLS:
+        skill = tmp_path / "plugin" / "skills" / name / "SKILL.md"
+        skill.parent.mkdir(parents=True, exist_ok=True)
+        skill.write_text("a skill", encoding="utf-8")
+    plugin = ["--plugin-dir", str(tmp_path / "plugin")]
+    return ["--cases", str(cases), "--records", str(tmp_path / "runs"), *plugin]
+
+
 def _main(monkeypatch, tmp_path, trials: dict[str, Trial], *args: str) -> int:
     async def fake(prompt, **_):
         return QUIET if prompt == run_module.PREFLIGHT_PROMPT else trials[prompt]
 
     monkeypatch.setattr(run_module, "run_prompt", fake)
     monkeypatch.setattr(run_module, "plugin_revision", lambda _: "abc")
-    cases = tmp_path / "cases.yaml"
-    cases.write_text(CASES, encoding="utf-8")
-    records = tmp_path / "runs"
-    return run_module.main(
-        ["--cases", str(cases), "--records", str(records), "--trials", "2", *args]
-    )
+    return run_module.main([*_paths(tmp_path), "--trials", "2", *args])
 
 
 HIT = Trial(loaded=("imf-weo",), listed=SKILLS, cost_usd=0.5, cli_version="1")
@@ -101,7 +106,9 @@ def test_the_record_reads_back(monkeypatch, tmp_path, capsys):
         ("weo", 2),
     ]
     assert {result.fault for result in run.results} == {None, FaultClass.INFRA}
-    assert run.manifest.environment["cost_usd"] == "1.0000"
+    # Two cases that loaded and the first session, with two lost sessions of unknown cost.
+    assert run.manifest.environment["cost_usd"] == "1.2500"
+    assert run.manifest.environment["sessions_without_cost"] == "2"
     assert _saved_case_ids(tmp_path) == ["none", "none", "weo", "weo"]
     assert "lost none [1]: rate limited" in capsys.readouterr().out
 
@@ -133,9 +140,7 @@ def test_a_failed_first_session_stops_the_run(monkeypatch, tmp_path):
 
     monkeypatch.setattr(run_module, "run_prompt", lost)
     monkeypatch.setattr(run_module, "plugin_revision", lambda _: "abc")
-    cases = tmp_path / "cases.yaml"
-    cases.write_text(CASES, encoding="utf-8")
-    assert run_module.main(["--cases", str(cases), "--records", str(tmp_path / "runs")]) == 2
+    assert run_module.main(_paths(tmp_path)) == 2
     assert prompts == ["check"]
 
 
@@ -156,7 +161,7 @@ def test_the_settings_reach_every_session(monkeypatch, tmp_path):
     seen = []
 
     async def fake(prompt, **settings):
-        seen.append((settings["model"], settings["timeout_s"], settings["expected"]))
+        seen.append(tuple(settings[name] for name in ("model", "effort", "timeout_s", "expected")))
         # Each finished trial is on disk before the next session starts.
         saved.append(len(_saved_case_ids(tmp_path)))
         return replace(HIT, listing_truncated=True) if prompt == "weo" else QUIET
@@ -165,14 +170,47 @@ def test_the_settings_reach_every_session(monkeypatch, tmp_path):
     _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
     shutil.rmtree(tmp_path / "runs")
     monkeypatch.setattr(run_module, "run_prompt", fake)
-    args = ["--model", "other", "--timeout", "7", "--concurrency", "1", "--trials", "2"]
-    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    args = [
+        "--model",
+        "other",
+        "--effort",
+        "low",
+        "--timeout",
+        "7",
+        "--concurrency",
+        "1",
+        "--trials",
+        "2",
+    ]
+    paths = _paths(tmp_path)
     assert run_module.main([*args, *paths]) == 0
-    assert set(seen) == {("other", 7.0, frozenset(SKILLS))}
+    assert set(seen) == {("other", "low", 7.0, frozenset(SKILLS))}
     assert saved == [0, 0, 1, 2, 3]
     (directory,) = (tmp_path / "runs" / "skills-triggering").iterdir()
     settings = read_run(directory).manifest.environment
-    assert (settings["model"], settings["listing_truncated"]) == ("other", "true")
+    assert (settings["model"], settings["effort"]) == ("other", "low")
+    assert settings["listing_truncated"] == "true"
+    (outputs,) = (tmp_path / "runs" / "outputs").iterdir()
+    line = json.loads(outputs.read_text(encoding="utf-8").splitlines()[0])
+    assert (line["model"], line["effort"], line["revision"]) == ("other", "low", "abc")
+
+
+def test_a_reader_that_has_gone_does_not_cost_the_record(monkeypatch, tmp_path):
+    def broken(_):
+        raise BrokenPipeError
+
+    monkeypatch.setattr(run_module, "render", broken)
+    assert _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET}) == 2
+    (directory,) = (tmp_path / "runs" / "skills-triggering").iterdir()
+    assert read_run(directory).results
+
+
+def test_the_digest_covers_what_a_case_tests_and_no_more():
+    digest = run_module.cases_digest([POSITIVE, NEGATIVE])
+    reworded = POSITIVE.model_copy(update={"why": "other"})
+    assert run_module.cases_digest([NEGATIVE, reworded]) == digest
+    stricter = POSITIVE.model_copy(update={"also_allowed": ()})
+    assert run_module.cases_digest([stricter, NEGATIVE]) != digest
 
 
 @pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
@@ -192,7 +230,7 @@ def test_a_stop_signal_cancels_the_sessions(monkeypatch, tmp_path, number):
     _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
     shutil.rmtree(tmp_path / "runs")
     monkeypatch.setattr(run_module, "run_prompt", slow)
-    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    paths = _paths(tmp_path)
     # Background jobs and nohup start with a signal ignored, which would hide it here.
     default = signal.default_int_handler if number == signal.SIGINT else signal.SIG_DFL
     before = signal.signal(number, default)
@@ -211,7 +249,7 @@ def test_a_run_under_nohup_survives_the_terminal(monkeypatch, tmp_path):
     _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
     shutil.rmtree(tmp_path / "runs")
     monkeypatch.setattr(run_module, "run_prompt", hang_up)
-    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    paths = _paths(tmp_path)
     before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
     try:
         assert run_module.main([*paths, "--case", "none"]) == 0

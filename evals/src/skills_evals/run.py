@@ -40,6 +40,9 @@ SELECTION_SUITE: Final = f"{SUITE}-selection"
 OUTPUTS_DIR: Final = "outputs"
 PREFLIGHT_PROMPT: Final = "Reply with the word ready."
 DEFAULT_MODEL: Final = "claude-sonnet-5-6"
+# Claude Code's own default for this model.
+DEFAULT_EFFORT: Final = "medium"
+EFFORTS: Final = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_TRIALS: Final = 3
 DEFAULT_CONCURRENCY: Final = 4
 DEFAULT_TIMEOUT_S: Final = 180.0
@@ -73,6 +76,7 @@ def parser() -> argparse.ArgumentParser:
     """Return the command's argument parser."""
     result = argparse.ArgumentParser(description="Test which skills load for each prompt.")
     result.add_argument("--model", default=DEFAULT_MODEL)
+    result.add_argument("--effort", choices=EFFORTS, default=DEFAULT_EFFORT)
     result.add_argument("--trials", type=_positive_int, default=DEFAULT_TRIALS)
     result.add_argument("--case", default="*", help="run only case ids matching this glob")
     result.add_argument("--concurrency", type=_positive_int, default=DEFAULT_CONCURRENCY)
@@ -134,17 +138,38 @@ def raise_on_crash(report: Report) -> None:
         raise RuntimeError(f"{len(messages)} trial(s) crashed: {messages}")
 
 
-def environment(trials: Sequence[Trial], *, model: str, repeat: int) -> dict[str, str]:
-    """Return the settings and totals the manifest records."""
-    versions = sorted({trial.cli_version for trial in trials if trial.cli_version})
+def environment(
+    sessions: Sequence[Trial], *, model: str, effort: str, repeat: int
+) -> dict[str, str]:
+    """Return the settings and totals the manifest records.
+
+    Args:
+        sessions: Every session of the run, the first short one included.
+        model: Claude model id.
+        effort: Claude Code effort level.
+        repeat: Trials per case.
+    """
+    versions = sorted({session.cli_version for session in sessions if session.cli_version})
     return {
         "host": "claude-code",
         "cli_version": "+".join(versions) or "unknown",
         "model": model,
+        "effort": effort,
         "sampling": f"trials={repeat}",
-        "listing_truncated": str(any(trial.listing_truncated for trial in trials)).lower(),
-        "cost_usd": f"{sum(trial.cost_usd or 0.0 for trial in trials):.4f}",
+        "listing_truncated": str(any(session.listing_truncated for session in sessions)).lower(),
+        "cost_usd": f"{sum(session.cost_usd or 0.0 for session in sessions):.4f}",
+        # The total leaves these out, so it is a lower bound when there are any.
+        "sessions_without_cost": str(sum(session.cost_usd is None for session in sessions)),
     }
+
+
+def cases_digest(cases: Sequence[TriggerCase]) -> str:
+    """Return a digest of what the cases test, whatever their order and their ``why``.
+
+    The results page compares two runs only when their digests match.
+    """
+    ordered = sorted(cases, key=lambda case: case.id)
+    return input_digest([case.model_dump(mode="json", exclude={"why"}) for case in ordered])
 
 
 def exit_code(run: Run) -> int:
@@ -177,8 +202,8 @@ def render(run: Run) -> str:
     return "\n".join([*lines, settings])
 
 
-async def preflight(ask: Callable[[str], Awaitable[Trial]]) -> None:
-    """Run one short session.
+async def preflight(ask: Callable[[str], Awaitable[Trial]]) -> Trial:
+    """Run one short session and return it.
 
     Raises:
         RuntimeError: The session failed, so every case would.
@@ -186,6 +211,7 @@ async def preflight(ask: Callable[[str], Awaitable[Trial]]) -> None:
     trial = await ask(PREFLIGHT_PROMPT)
     if trial.error is not None:
         raise RuntimeError(f"the first session failed, so no case ran: {trial.error}")
+    return trial
 
 
 async def execute(args: argparse.Namespace) -> int:
@@ -210,18 +236,21 @@ async def execute(args: argparse.Namespace) -> int:
             prompt,
             plugin_dir=plugin_dir,
             model=args.model,
+            effort=args.effort,
             expected=skills,
             timeout_s=args.timeout,
         )
 
+    settings = {"model": args.model, "effort": args.effort, "revision": revision}
     # Mode "x" refuses a second run started in the same second, before it spends anything.
     with outputs.open("x", encoding="utf-8") as handle:
-        await preflight(ask)
+        first = await preflight(ask)
 
         async def task(prompt: str) -> Trial:
             """Run one trial and save it."""
             trial = await ask(prompt)
-            handle.write(json.dumps({"case_id": case_ids[prompt], **asdict(trial)}) + "\n")
+            line = {"case_id": case_ids[prompt], **settings, **asdict(trial)}
+            handle.write(json.dumps(line) + "\n")
             handle.flush()
             return trial
 
@@ -243,16 +272,21 @@ async def execute(args: argparse.Namespace) -> int:
             finished_at=datetime.now(UTC),
             revision=revision,
             environment=environment(
-                [case.output for case in report.cases], model=args.model, repeat=args.trials
+                [first, *(case.output for case in report.cases)],
+                model=args.model,
+                effort=args.effort,
+                repeat=args.trials,
             ),
-            dataset_digest=input_digest([case.model_dump(mode="json") for case in cases]),
+            dataset_digest=cases_digest(cases),
             headline_check=TRIGGERING,
         ),
         tags_of=_tags,
         fault_of=_fault,
     )
+    # Before printing, which fails when the reader has gone.
+    record = write_run(root=args.records, run=run)
     print(render(run))
-    print(f"record: {write_run(root=args.records, run=run)}")
+    print(f"record: {record}")
     return exit_code(run)
 
 
