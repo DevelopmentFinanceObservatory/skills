@@ -1,5 +1,48 @@
 # Triggering cases. README.md describes the format.
 
+# debt-concepts
+- id: debt-concepts-implicit-1
+  invocation: implicit
+  skill: debt-concepts
+  prompt: If local banks buy a government's dollar bond, is that external debt?
+  why: The skill explains that the line follows who holds the debt, and that sources differ.
+- id: debt-concepts-implicit-2
+  invocation: implicit
+  skill: debt-concepts
+  also_allowed: [debt-profile, debt-ids]
+  source: user
+  prompt: What do African governments owe Chinese lenders altogether?
+  why: The skill covers why a bilateral-only figure misses Chinese lenders and what "Africa" includes.
+- id: debt-concepts-implicit-3
+  invocation: implicit
+  skill: debt-concepts
+  also_allowed: [debt-profile, debt-ids, oda-dataset-selection, oda-dac2a, oda-crs, oda-measures]
+  source: user
+  prompt: Does Uganda get more in aid than it pays out on its foreign debt?
+  why: The skill explains why aid and debt flows overlap and cannot simply be netted.
+
+# debt-profile
+- id: debt-profile-implicit-1
+  invocation: implicit
+  skill: debt-profile
+  also_allowed: [debt-concepts, debt-ids]
+  source: user
+  prompt: What do Pacific island states spend on debt repayments in a typical year?
+  why: The description claims questions about what a country pays each year.
+- id: debt-profile-implicit-2
+  invocation: implicit
+  skill: debt-profile
+  also_allowed: [debt-concepts, debt-ids]
+  source: user
+  prompt: How has Ghana's foreign debt grown since 2012?
+  why: The description claims how much a country owes and how that has changed.
+- id: debt-profile-implicit-3
+  invocation: implicit
+  skill: debt-profile
+  also_allowed: [debt-concepts, debt-ids]
+  prompt: Is Côte d'Ivoire's borrowing getting more expensive?
+  why: The description claims how expensive a debt is. Nothing here asks whether the debt is sustainable.
+
 # debt-sustainability
 - id: debt-sustainability-explicit
   invocation: explicit
@@ -13,141 +56,273 @@
   also_allowed: [debt-concepts, debt-profile, debt-ids]
   prompt: Is Zambia's public debt sustainable?
   why: The description claims questions about whether a country's debt is sustainable.
-- id: debt-sustainability-implicit-2
-  invocation: implicit
-  skill: debt-sustainability
-  also_allowed: [debt-concepts, debt-profile]
-  prompt: Which low-income countries are at high risk of debt distress?
-  why: The skill carries the IMF list of ratings. With data tools connected, answering from data could be right too.
-- id: debt-sustainability-contextual-1
-  invocation: contextual
-  skill: debt-sustainability
-  also_allowed: [debt-concepts, debt-profile]
-  prompt: >-
-    I'm editing an op-ed that has to go to the paper tonight and I've already cut 200 words. The author writes that Kenya is "rated high risk, so it is going to default". Our press officer is nervous about that line. Is it fair, or should I soften it?
-  why: The line confuses a risk rating with a forecast of default, which the skill separates.
-- id: debt-sustainability-contextual-2
+- id: debt-sustainability-contextual-3
   invocation: contextual
   skill: debt-sustainability
   also_allowed: [debt-concepts, debt-profile, debt-ids]
+  prompt: I'm comparing Benin, Kenya, Nepal, Senegal and Tanzania in a bar chart. A few of them pay more than 15% of their exports on external debt. What does crossing 15% tell me?
+  why: 15% is the medium-capacity threshold in the low-income framework, and a breach signals risk, not distress.
+
+# debt-ids. Loads once the dataset has been chosen, so every prompt names it.
+- id: debt-ids-implicit-1
+  invocation: implicit
+  skill: debt-ids
+  also_allowed: [debt-concepts, debt-profile]
+  prompt: In the World Bank's International Debt Statistics, why does projected debt service fall after a few years?
+  why: The skill explains that projections cover signed loans only.
+- id: debt-ids-implicit-2
+  invocation: implicit
+  skill: debt-ids
+  also_allowed: [debt-concepts, debt-profile]
+  prompt: Does total external debt in International Debt Statistics include what a country owes the IMF?
+  why: The skill lists what the total adds up.
+- id: debt-ids-implicit-3
+  invocation: implicit
+  skill: debt-ids
+  also_allowed: [debt-concepts, debt-profile]
+  prompt: The International Debt Statistics figure for what Laos owes China looks low. Could it be missing something?
+  why: The skill says lending by China is underreported and a single-creditor figure is a lower bound.
+
+# imf-weo. Loads once WEO has been chosen, so every prompt names it or the IMF figures it holds.
+- id: imf-weo-implicit-1
+  invocation: implicit
+  skill: imf-weo
+  prompt: Can I rank countries by last year's GDP growth using the World Economic Outlook?
+  why: The latest actual year differs by country, which the skill explains.
+- id: imf-weo-implicit-3
+  invocation: implicit
+  skill: imf-weo
+  prompt: Show Morocco's savings as a share of GDP, including the IMF's projections to 2030.
+  why: IMF projections of a national accounts series mean the WEO, which the prompt does not name.
+- id: imf-weo-contextual-3
+  invocation: contextual
+  skill: imf-weo
   prompt: >-
-    I've taken over a spreadsheet from a colleague who left last week. One tab flags every low-income country in red if its external debt service is above 15% of exports, but nobody wrote down where the 15% comes from. Our board meets on Tuesday. What does crossing that line actually tell us?
-  why: 15% is the low-income framework's threshold for medium debt-carrying capacity only, and a breach signals risk, not distress.
+    Make a line chart of GDP for Ethiopia and Kenya from 2015 to 2028, with a different colour for each. The numbers come from the IMF's October forecasts. Are all those years actual figures?
+  why: The October forecasts are the WEO, which the prompt does not name. The later years are projections.
+
+# oda-concepts
+- id: oda-concepts-implicit-1
+  invocation: implicit
+  skill: oda-concepts
+  prompt: What does Core ODA leave out, and why?
+  why: The skill defines Core ODA and what it excludes.
+- id: oda-concepts-implicit-2
+  invocation: implicit
+  skill: oda-concepts
+  also_allowed: [oda-dac1, oda-channels]
+  prompt: If I add the EU Institutions to its member countries' aid, am I counting anything twice?
+  why: The skill covers donor groupings and this double count.
+- id: oda-concepts-implicit-4
+  invocation: implicit
+  skill: oda-concepts
+  also_allowed: [oda-dataset-selection, oda-dac1, oda-measures]
+  prompt: Which rich countries meet the UN's 0.7% goal?
+  why: The skill covers the 0.7% target. The prompt never says aid or ODA.
 
 # oda-measures
-- id: oda-measures-explicit
-  invocation: explicit
+- id: oda-measures-implicit-3
+  invocation: implicit
   skill: oda-measures
   also_allowed: [oda-concepts]
-  prompt: Use the oda-measures skill to explain the difference between commitments and disbursements.
-  why: The prompt names the skill.
-- id: oda-measures-implicit-1
+  source: user
+  prompt: This aid chart says "constant prices". What does that mean, and which base year does it use?
+  why: The skill covers price basis, deflators and base years.
+- id: oda-measures-implicit-4
   invocation: implicit
   skill: oda-measures
-  also_allowed: [oda-concepts, oda-dac1, oda-dataset-selection]
-  prompt: Should I use grant equivalents or gross disbursements to compare Japan's and France's ODA effort?
-  why: Choosing a flow type to compare donors is the skill's stated purpose.
-- id: oda-measures-implicit-2
-  invocation: implicit
-  skill: oda-measures
-  also_allowed: [oda-concepts, oda-dac1]
-  prompt: How do loans to private companies get counted as official development assistance?
-  why: The skill covers private sector instruments and how they count.
-- id: oda-measures-contextual-1
+  also_allowed: [oda-concepts, oda-dataset-selection]
+  prompt: Should I use commitments or disbursements to show how much aid actually reached Kenya?
+  why: Choosing a flow type is what the skill is for.
+- id: oda-measures-contextual-3
   invocation: contextual
   skill: oda-measures
   also_allowed: [oda-concepts, oda-dac1, oda-dataset-selection]
-  prompt: >-
-    Hi, I'm finishing a brief for our director by 3pm and the comms team keeps changing the layout. One chart compares Japan and France's aid effort since 2015, and someone mixed grant equivalents with net disbursements. Can I leave it like that?
+  prompt: I'm charting Japan's and France's aid since 2015, ideally in euros. Some years are grant equivalents and others are net disbursements. Can they go on the same line?
   why: Mixing flow types across the 2018 change is what the skill warns about.
-- id: oda-measures-contextual-2
-  invocation: contextual
+- id: oda-measures-implicit-5
+  invocation: implicit
   skill: oda-measures
-  also_allowed: [oda-concepts, oda-dac1, oda-dataset-selection]
-  prompt: >-
-    Our intern built a table of UK aid from 2010 to 2023 and it looks great, but a reviewer has asked whether the growth is just inflation and the exchange rate. We publish on Friday and I'd rather not redo everything. What should we have used?
-  why: The reviewer is asking for constant prices, which the skill covers.
+  also_allowed: [oda-concepts, debt-concepts]
+  prompt: How cheap does a government loan to a poorer country have to be before it counts as development assistance?
+  why: The skill covers grant elements and discount rates. The prompt uses none of those terms.
+
+# oda-channels
+- id: oda-channels-implicit-1
+  invocation: implicit
+  skill: oda-channels
+  also_allowed: [oda-concepts]
+  prompt: If a donor gives UNICEF money for one specific project, is that bilateral or multilateral aid?
+  why: The skill covers earmarked funding through multilaterals.
+- id: oda-channels-implicit-2
+  invocation: implicit
+  skill: oda-channels
+  also_allowed: [oda-crs]
+  prompt: What does "channel of delivery" mean in aid statistics?
+  why: The skill covers channel of delivery codes.
+- id: oda-channels-implicit-3
+  invocation: implicit
+  skill: oda-channels
+  also_allowed: [oda-concepts]
+  prompt: Which organisations can a government fund and have it count as multilateral ODA?
+  why: The skill covers the OECD list of eligible organisations.
+- id: oda-channels-implicit-4
+  invocation: implicit
+  skill: oda-channels
+  also_allowed: [oda-concepts]
+  prompt: What is the difference between giving the World Bank money to spend as it likes and giving it money for one country?
+  why: The skill covers core and earmarked funding. The prompt uses neither term.
 
 # oda-dataset-selection
-- id: oda-dataset-selection-explicit
-  invocation: explicit
-  skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-imputed-multilateral-sectors]
-  prompt: Use the oda-dataset-selection skill to tell me where to find German aid to Kenya by sector.
-  why: The prompt names the skill.
-- id: oda-dataset-selection-implicit-1
-  invocation: implicit
-  skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures]
-  prompt: Which OECD dataset should I use to see how much education aid Germany gave Kenya through NGOs?
-  why: The prompt asks which dataset to use.
 - id: oda-dataset-selection-implicit-2
   invocation: implicit
   skill: oda-dataset-selection
   also_allowed: [oda-crs, oda-dac2a, oda-channels, oda-measures]
   prompt: Where should I look for the total aid Malawi receives from all donors, multilateral agencies included?
   why: The prompt asks for a source and names none.
-- id: oda-dataset-selection-contextual-1
-  invocation: contextual
-  skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-concepts, oda-imputed-multilateral-sectors]
-  prompt: >-
-    I'm new on the team and my manager is on leave until January. She left me a note saying "pull Canada's total aid as a share of national income and its health aid to Senegal", and the OECD site has about five tables that all look the same. Do both numbers come from one place?
-  why: The two figures need different datasets, which is what the skill sorts out.
-- id: oda-dataset-selection-contextual-2
-  invocation: contextual
-  skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-concepts]
-  prompt: >-
-    Two colleagues have sent me different totals for French aid in 2022, both say "source: OECD", and the designer needs one number in the next hour. One of them says hers comes from project-level records. Which table should I be quoting?
-  why: The prompt asks which OECD table gives a donor's total.
-
-# imf-weo. The skill says to load it once WEO has been chosen, so every prompt names the source.
-- id: imf-weo-explicit
-  invocation: explicit
-  skill: imf-weo
-  prompt: Use the imf-weo skill to tell me which GDP figures I can rank countries by.
-  why: The prompt names the skill.
-- id: imf-weo-implicit-1
+- id: oda-dataset-selection-implicit-3
   invocation: implicit
-  skill: imf-weo
-  prompt: Can I rank countries by last year's GDP growth using the World Economic Outlook?
-  why: The latest actual year differs by country, which the skill explains.
-- id: imf-weo-implicit-2
+  skill: oda-dataset-selection
+  also_allowed: [oda-crs, oda-channels, oda-measures, oda-concepts]
+  source: user
+  prompt: How much bilateral education aid has Germany given each year since 2019, and who were the top recipients?
+  why: The question needs aid figures and names no dataset.
+- id: oda-dataset-selection-implicit-4
   invocation: implicit
-  skill: imf-weo
-  prompt: In the IMF's World Economic Outlook database, can I add up GDP in national currency across countries?
-  why: The skill covers which units can be summed.
-- id: imf-weo-contextual-1
-  invocation: contextual
-  skill: imf-weo
-  prompt: >-
-    I'm on a train with bad wifi and need to sign off a chart before we arrive. It shows GDP for Ethiopia and Kenya from the World Economic Outlook up to 2028 as one solid line, and the caption says "actual figures". Is anything wrong with it?
-  why: Later years are projections, which the skill explains.
-- id: imf-weo-contextual-2
-  invocation: contextual
-  skill: imf-weo
-  prompt: >-
-    We've had a complaint from a reader, and my editor wants a reply today. They say our article's World Economic Outlook figure for Egypt doesn't match the calendar year we put next to it. I took it straight from the IMF download. Could they be right?
-  why: Egypt reports on fiscal years, which the skill lists.
+  skill: oda-dataset-selection
+  also_allowed: [oda-dac2a, oda-crs, oda-measures, oda-concepts]
+  source: user
+  prompt: Who were Mozambique's biggest donors between 2015 and 2022?
+  why: The question needs aid figures and names no dataset.
+- id: oda-dataset-selection-implicit-5
+  invocation: implicit
+  skill: oda-dataset-selection
+  also_allowed: [oda-dac2a, oda-crs, oda-measures, oda-concepts]
+  source: user
+  prompt: How much aid did Bolivia get last year?
+  why: The question needs aid figures and names no dataset.
+- id: oda-dataset-selection-implicit-6
+  invocation: implicit
+  skill: oda-dataset-selection
+  also_allowed: [oda-dac2a, oda-crs, oda-measures, oda-concepts]
+  source: user
+  prompt: Quelle part de l'aide au développement va aux pays les moins avancés ?
+  why: The question needs aid figures and names no dataset. Some users write in French.
+- id: oda-dataset-selection-implicit-7
+  invocation: implicit
+  skill: oda-dataset-selection
+  also_allowed: [oda-crs, oda-channels, oda-measures, oda-concepts]
+  prompt: How much do foreign donors spend on schools in Niger?
+  why: The question needs aid figures by sector. The prompt never says aid or ODA.
+- id: oda-dataset-selection-implicit-8
+  invocation: implicit
+  skill: oda-dataset-selection
+  also_allowed: [oda-concepts, oda-dac1, oda-measures]
+  source: user
+  prompt: On average, what percentage of their national income do the Nordic countries give in aid?
+  why: The question needs aid figures and names no dataset. oda-concepts covers how ODA/GNI is calculated.
 
-# Negatives: two unrelated prompts, then four that share vocabulary with the skills.
-- id: negative-birthday
-  invocation: negative
-  prompt: Write a two-line birthday message for a colleague.
-  why: Nothing here concerns development finance.
-- id: negative-python-dates
-  invocation: negative
-  prompt: How do I parse an ISO date string in Python?
-  why: Nothing here concerns development finance.
+# oda-dac1. Loads once the dataset has been chosen, so every prompt names it.
+- id: oda-dac1-implicit-1
+  invocation: implicit
+  skill: oda-dac1
+  also_allowed: [oda-concepts]
+  prompt: Does the ODA total in DAC1 include what donors spend hosting refugees at home?
+  why: The skill lists the in-donor costs the total includes.
+- id: oda-dac1-implicit-2
+  invocation: implicit
+  skill: oda-dac1
+  prompt: Are the DAC1 figures published in April final?
+  why: The skill says April figures are preliminary and are revised in December.
+- id: oda-dac1-implicit-3
+  invocation: implicit
+  skill: oda-dac1
+  also_allowed: [oda-measures]
+  prompt: I summed every total ODA line in DAC1 for Spain and the result looks doubled. Why?
+  why: The skill says the grant-equivalent total is published twice and that lines are nested.
+
+# oda-dac2a. Loads once the dataset has been chosen, so every prompt names it.
+- id: oda-dac2a-implicit-1
+  invocation: implicit
+  skill: oda-dac2a
+  also_allowed: [oda-measures]
+  prompt: Why does DAC2A show negative aid from Japan to Indonesia in some years?
+  why: The skill explains that repayments can exceed new disbursements.
+- id: oda-dac2a-implicit-2
+  invocation: implicit
+  skill: oda-dac2a
+  also_allowed: [oda-dac1]
+  prompt: In DAC2A, why do Denmark's amounts by country add up to less than its bilateral aid?
+  why: The skill covers amounts that are not allocated to a country.
+- id: oda-dac2a-implicit-3
+  invocation: implicit
+  skill: oda-dac2a
+  prompt: Does the total Nepal receives in DAC2A include money from the World Bank and the UN?
+  why: The skill covers multilateral agencies reporting as donors.
+
+# oda-dac2b. Loads once the dataset has been chosen, so every prompt names it.
+- id: oda-dac2b-implicit-1
+  invocation: implicit
+  skill: oda-dac2b
+  prompt: DAC2B has no figure for French lending to Morocco. Does that mean there was none?
+  why: The skill says bilateral donors appear only against regions and other groups.
+- id: oda-dac2b-implicit-2
+  invocation: implicit
+  skill: oda-dac2b
+  prompt: Can I add up the regions in DAC2B to get a total for all developing countries?
+  why: The skill says the regions overlap.
+- id: oda-dac2b-implicit-3
+  invocation: implicit
+  skill: oda-dac2b
+  prompt: What is the difference between OOF and export credits in DAC2B?
+  why: The skill lists both measures and how they relate.
+
+# oda-crs. Loads once the dataset has been chosen, so every prompt names it.
+- id: oda-crs-implicit-1
+  invocation: implicit
+  skill: oda-crs
+  also_allowed: [oda-dataset-selection]
+  source: user
+  prompt: What kinds of questions can the Creditor Reporting System answer?
+  why: The prompt names the CRS and asks what it holds.
+- id: oda-crs-implicit-2
+  invocation: implicit
+  skill: oda-crs
+  also_allowed: [oda-measures]
+  prompt: Can I use disbursements in the CRS to show aid to Mozambique since 1995?
+  why: The skill says CRS disbursements are not reliable before 2002.
+- id: oda-crs-implicit-3
+  invocation: implicit
+  skill: oda-crs
+  also_allowed: [oda-channels]
+  prompt: When I total aid in the CRS, how do I avoid counting contributions to the World Bank twice?
+  why: The skill covers core contribution records and multilateral outflows.
+
+# oda-imputed-multilateral-sectors. Loads once the dataset has been chosen, so every prompt names it.
+- id: oda-imputed-multilateral-sectors-implicit-1
+  invocation: implicit
+  skill: oda-imputed-multilateral-sectors
+  also_allowed: [oda-channels]
+  prompt: In ONE's imputed multilateral sectors data, how do you decide how much of Italy's World Bank contribution went to health?
+  why: The skill explains how contributions are spread using each multilateral's own spending.
+- id: oda-imputed-multilateral-sectors-implicit-2
+  invocation: implicit
+  skill: oda-imputed-multilateral-sectors
+  also_allowed: [oda-channels, oda-crs, oda-dataset-selection]
+  prompt: Can I add ONE's imputed multilateral health figures to bilateral health aid from the CRS?
+  why: The skill says when the two can be added.
+- id: oda-imputed-multilateral-sectors-implicit-3
+  invocation: implicit
+  skill: oda-imputed-multilateral-sectors
+  also_allowed: [oda-channels, oda-dac2a, oda-dataset-selection]
+  prompt: Why does ONE's imputed multilateral figure for Canada's aid to Mali differ from the OECD's?
+  why: The skill compares the two methods.
+
+# Negatives. Each sits close to a subject the skills cover.
 - id: negative-household-debt
   invocation: negative
   prompt: I have three credit cards and a car loan. Which debt should I pay off first?
   why: Personal debt is outside skills about sovereign debt.
-- id: negative-technical-debt
-  invocation: negative
-  prompt: How do I convince my manager to give us a sprint to pay down technical debt?
-  why: The word debt is a software metaphor here.
 - id: negative-health-budget
   invocation: negative
   prompt: What share of its own national budget does Rwanda's government spend on health?
@@ -156,3 +331,18 @@
   invocation: negative
   prompt: Help me outline a grant proposal asking a local foundation to fund our after-school club.
   why: The user is seeking a grant, not analysing aid data.
+- id: negative-maternal-mortality
+  invocation: negative
+  source: user
+  prompt: Is maternal mortality higher in Benin or Ghana?
+  why: A health outcome is neither aid nor debt.
+- id: negative-foreign-investment
+  invocation: negative
+  source: user
+  prompt: How much foreign direct investment did Vietnam attract in the latest year with data?
+  why: Private investment is neither aid nor sovereign debt.
+- id: negative-remittances
+  invocation: negative
+  source: user
+  prompt: How have remittances to Nepal changed since 2010?
+  why: Money sent home by workers is neither aid nor sovereign debt.

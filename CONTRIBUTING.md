@@ -98,7 +98,9 @@ python -m unittest discover
 python scripts/validate_skills.py
 ```
 
-The validator checks every skill against the format above and prints each problem with its file. Errors fail the run, and warnings do not. CI runs the same tests and validator on every pull request once it is ready for review, and also compiles the DFO ontology to check `applies_to` entries. The ontology compiler is in a public repository, so you can run that check locally. [docs/development.md](docs/development.md) has the commands and the full list of validator rules.
+The validator checks every skill against the format above and prints each problem with its file. Errors fail the run, and warnings do not. A new skill also needs a triggering case, which [evals/README.md](evals/README.md) describes. CI fails without one, and `just check` in `evals/` runs the same test.
+
+CI runs the same tests and validator on every pull request once it is ready for review, and also compiles the DFO ontology to check `applies_to` entries. The ontology compiler is in a public repository, so you can run that check locally. [docs/development.md](docs/development.md) has the commands and the full list of validator rules.
 
 ## Pull requests
 
