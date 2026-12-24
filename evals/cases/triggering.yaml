@@ -113,13 +113,6 @@
   also_allowed: [oda-dac1, oda-channels]
   prompt: If I add the EU Institutions to its member countries' aid, am I counting anything twice?
   why: The skill covers donor groupings and this double count.
-- id: oda-concepts-implicit-3
-  invocation: implicit
-  skill: oda-concepts
-  also_allowed: [oda-dataset-selection, oda-dac1, oda-measures]
-  source: user
-  prompt: On average, what percentage of their national income do the Nordic countries give in aid?
-  why: The skill covers how ODA/GNI is calculated. The question also needs figures, so oda-dataset-selection fits too.
 - id: oda-concepts-implicit-4
   invocation: implicit
   skill: oda-concepts
@@ -221,6 +214,13 @@
   also_allowed: [oda-crs, oda-channels, oda-measures, oda-concepts]
   prompt: How much do foreign donors spend on schools in Niger?
   why: The question needs aid figures by sector. The prompt never says aid or ODA.
+- id: oda-dataset-selection-implicit-8
+  invocation: implicit
+  skill: oda-dataset-selection
+  also_allowed: [oda-concepts, oda-dac1, oda-measures]
+  source: user
+  prompt: On average, what percentage of their national income do the Nordic countries give in aid?
+  why: The question needs aid figures and names no dataset. oda-concepts covers how ODA/GNI is calculated.
 
 # oda-dac1. Loads once the dataset has been chosen, so every prompt names it.
 - id: oda-dac1-implicit-1
