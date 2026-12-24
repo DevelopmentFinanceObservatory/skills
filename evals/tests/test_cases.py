@@ -31,11 +31,21 @@ def _case(**changes) -> dict:
         {"invocation": "explicit"},
         {"prompt": ""},
         {"unknown_field": 1},
+        {"source": "langfuse"},
     ],
 )
 def test_a_malformed_case_is_refused(changes):
     with pytest.raises(ValidationError):
         TriggerCase.model_validate(_case(**changes))
+
+
+def test_the_tags_name_the_source():
+    assert TriggerCase.model_validate(_case()).tags == (
+        "invocation:implicit",
+        "source:handwritten",
+        "skill:imf-weo",
+    )
+    assert "source:user" in TriggerCase.model_validate(_case(source="user")).tags
 
 
 @pytest.mark.parametrize(
