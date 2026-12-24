@@ -104,6 +104,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          version: 0.13.10
           enable-cache: true
           cache-dependency-glob: evals/uv.lock
 
@@ -145,7 +146,7 @@ jobs:
       - name: zizmor
         run: pipx run --spec zizmor==1.33.1 zizmor --offline .github
 
-  # The check the branch rulesets require. A skipped required check counts as
+  # The one check to require in the branch rulesets. A skipped required check counts as
   # passed, so this job carries no condition beyond the draft one, and it fails
   # when any job it needs failed, was cancelled or was skipped.
   ci:

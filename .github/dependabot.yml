@@ -1,7 +1,9 @@
 # Weekly updates for the workflow actions and the Python packages in
 # requirements-dev.txt, requirements-ontology.txt and evals/uv.lock. A version update waits
 # until the release is seven days old, so a compromised release has a week to
-# be caught and pulled before it reaches CI. Security updates skip the wait.
+# be caught and pulled before it reaches CI. Security updates skip the wait,
+# but uv holds a release back from evals/uv.lock for its first three days
+# (docs/development.md says how to lift that).
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -27,6 +27,8 @@ dev = [
 
 [tool.uv]
 # uv resolves only distributions uploaded at least three days ago, as in the evals repository.
+# That also holds back a security fix. To take one early, add
+# `exclude-newer-package = { <package> = false }` here and remove it once three days have passed.
 exclude-newer = "3 days"
 required-version = ">=0.9.25"
 

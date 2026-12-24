@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import stat
 import sys
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from skills_evals import host
-from skills_evals.host import Trial, check_listing, command, parse_stream
+from skills_evals.host import Trial, check_setup, command, parse_stream, session_env
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SKILLS_ON_DISK = frozenset(
@@ -59,11 +60,40 @@ def test_a_line_that_is_not_json_is_an_error():
     assert "not JSON" in parse_stream(lines).error
 
 
-def test_a_skill_call_without_a_name_does_not_crash():
-    lines = _lines("no_skill")
-    call = {"type": "tool_use", "id": "1", "name": "Skill", "input": {}}
-    lines.insert(1, json.dumps({"type": "assistant", "message": {"content": [call]}}))
-    assert parse_stream(lines).loaded == ()
+def _with_skill_call(arguments: dict, *results: dict) -> Trial:
+    """Read the recorded session without a load, with one Skill call and its results added."""
+    call = {"type": "tool_use", "id": "1", "name": "Skill", "input": arguments}
+    blocks = [{"type": "tool_result", "tool_use_id": "1", **result} for result in results]
+    events = [
+        {"type": "assistant", "message": {"content": [call]}},
+        {"type": "user", "message": {"content": blocks}},
+    ]
+    init, *rest = _lines("no_skill")
+    return parse_stream([init, *map(json.dumps, events), *rest])
+
+
+def test_a_skill_call_that_cannot_be_read_loses_the_session():
+    assert _with_skill_call({"skill": "dfo:imf-weo"}, {}).loaded == ("imf-weo",)
+    assert _with_skill_call({"skill": "dfo:imf-weo"}).error == "a Skill call has no result"
+    assert _with_skill_call({}, {}).error == "a Skill call that succeeded names no skill"
+    assert _with_skill_call({}, {"is_error": True}).error is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "null",
+        "3",
+        "[]",
+        '{"type": "system", "subtype": "init"}',
+        '{"type": "result"}',
+        '{"type": "assistant"}',
+        '{"type": "assistant", "message": {"content": null}}',
+    ],
+)
+def test_an_event_in_another_form_loses_the_session(line):
+    lines = [*_lines("no_skill"), line]
+    assert parse_stream(lines).error.startswith("unexpected event in the output")
 
 
 def test_a_session_that_never_started_is_an_error():
@@ -86,28 +116,55 @@ def test_a_failed_result_is_an_error(change):
 
 
 def test_a_listing_that_differs_from_disk_is_an_error():
-    trial = Trial(listed=("imf-weo",))
-    assert check_listing(trial, expected=frozenset({"imf-weo"})) == trial
+    trial = Trial(listed=("imf-weo",), tools=("Skill",))
+    assert check_setup(trial, expected=frozenset({"imf-weo"})) == trial
     assert (
         "missing ['oda-crs']"
-        in check_listing(trial, expected=frozenset({"imf-weo", "oda-crs"})).error
+        in check_setup(trial, expected=frozenset({"imf-weo", "oda-crs"})).error
     )
-    assert "extra ['imf-weo']" in check_listing(trial, expected=frozenset()).error
+    assert "extra ['imf-weo']" in check_setup(trial, expected=frozenset()).error
+
+
+@pytest.mark.parametrize(
+    "change", [{"tools": ["Skill", "Bash"]}, {"mcp_servers": [{"name": "dfo"}]}, {"tools": []}]
+)
+def test_a_session_with_other_tools_is_lost(change):
+    init, *rest = _lines("no_skill")
+    trial = parse_stream([json.dumps(json.loads(init) | change), *rest])
+    assert trial.error is None
+    assert "not only Skill" in check_setup(trial, expected=LISTED).error
+
+
+def test_personal_tuning_does_not_reach_the_session():
+    dropped = ("CLAUDECODE", "CLAUDE_CODE_EFFORT_LEVEL", "SLASH_COMMAND_TOOL_CHAR_BUDGET")
+    kept = ("PATH", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK")
+    env = session_env(dict.fromkeys([*dropped, *kept], "x"))
+    assert set(env) == {*kept, "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"}
 
 
 def test_a_prompt_that_looks_like_a_flag_stays_a_prompt():
-    args = command("--help", plugin_dir=Path("p"), model="m", debug_file=Path("d"))
+    args = command("--help", plugin_dir=Path("p"), model="m", effort="low", debug_file=Path("d"))
     assert args[-2:] == ["--", "--help"]
 
 
 def test_the_command_isolates_the_session():
-    args = command("x", plugin_dir=Path("p"), model="m", debug_file=Path("d"))
-    assert args[args.index("--model") + 1] == "m"
-    assert args[args.index("--plugin-dir") + 1] == "p"
-    assert {"--restricted", "--strict-mcp-config"} <= set(args)
-    assert args[args.index("--tools") + 1] == "Skill"
-    settings = json.loads(args[args.index("--settings") + 1])
-    assert settings == {"disableBundledSkills": True, "disableAllHooks": True}
+    args = command("x", plugin_dir=Path("/p"), model="m", effort="low", debug_file=Path("d"))
+    assert args == [
+        "claude",
+        "--print",
+        *("--plugin-dir", "/p"),
+        "--restricted",
+        "--strict-mcp-config",
+        *("--tools", "Skill"),
+        *("--settings", '{"disableBundledSkills": true, "disableAllHooks": true}'),
+        *("--model", "m"),
+        *("--effort", "low"),
+        *("--output-format", "stream-json"),
+        "--verbose",
+        "--no-session-persistence",
+        *("--debug-file", "d"),
+        *("--", "x"),
+    ]
 
 
 def _run(monkeypatch, script: str, *args: str, timeout_s: float = 20, expected=SKILLS_ON_DISK):
@@ -118,7 +175,14 @@ def _run(monkeypatch, script: str, *args: str, timeout_s: float = 20, expected=S
 
     monkeypatch.setattr(host, "command", fake)
     return asyncio.run(
-        host.run_prompt("x", plugin_dir=Path(), model="m", expected=expected, timeout_s=timeout_s)
+        host.run_prompt(
+            "x",
+            plugin_dir=Path(),
+            model="m",
+            effort="low",
+            expected=expected,
+            timeout_s=timeout_s,
+        )
     )
 
 
@@ -183,5 +247,52 @@ def test_a_skill_from_outside_the_plugin_loses_the_session(name):
     init, *rest = _lines("no_skill")
     event = json.loads(init)
     event["skills"].append(name)
-    trial = check_listing(parse_stream([json.dumps(event), *rest]), expected=LISTED)
+    trial = check_setup(parse_stream([json.dumps(event), *rest]), expected=LISTED)
     assert trial.error == f"skills listed differ: missing [], extra ['{name}']"
+
+
+def test_a_session_that_fails_after_its_result_is_lost(monkeypatch):
+    trial = _run(monkeypatch, REPLAY + "; sys.exit(3)", RECORDED, expected=LISTED)
+    assert trial.error == "the session exited with status 3"
+
+
+def _is_gone(pid: int) -> bool:
+    """Wait up to 5 s for a process to end. A killed grandchild is reaped by init, not by us."""
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def test_cancelling_stops_the_session_and_what_it_started(monkeypatch, tmp_path):
+    # A wrapper script on the PATH that starts the real process, as some installs do.
+    pids = tmp_path / "pids"
+    claude = tmp_path / "claude"
+    claude.write_text(
+        f"#!/bin/sh\nsleep 60 &\necho $$ $! > {pids}.new\nmv {pids}.new {pids}\nwait\n"
+    )
+    claude.chmod(claude.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+    async def cancel_once_started() -> None:
+        session = asyncio.create_task(
+            host.run_prompt(
+                "x", plugin_dir=Path(), model="m", effort="low", expected=LISTED, timeout_s=30
+            )
+        )
+        while not pids.exists():
+            await asyncio.sleep(0.05)
+        session.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await session
+
+    asyncio.run(asyncio.wait_for(cancel_once_started(), 20))
+    assert all(_is_gone(int(pid)) for pid in pids.read_text().split())
+
+
+def test_a_session_outlives_the_terminal(monkeypatch):
+    script = "import os, sys; sys.exit(str(os.getpgrp() == os.getpid()))"
+    assert _run(monkeypatch, script).error.endswith("True")
