@@ -1,0 +1,240 @@
+"""Scoring, exit codes and the record, with sessions replaced by fixed trials."""
+
+import asyncio
+import json
+import os
+import shutil
+import signal
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from dfo_evals.records import FaultClass, read_run
+
+from skills_evals import run as run_module
+from skills_evals.cases import TriggerCase, skill_names
+from skills_evals.checks import score
+from skills_evals.host import Trial
+
+ROOT = Path(__file__).parents[2]
+SKILLS = tuple(sorted(skill_names(ROOT)))
+POSITIVE = TriggerCase(
+    id="p",
+    invocation="implicit",
+    skill="imf-weo",
+    also_allowed=("oda-crs",),
+    prompt="weo",
+    why="w",
+)
+NEGATIVE = TriggerCase(id="n", invocation="negative", prompt="hello", why="w")
+
+
+@pytest.mark.parametrize(
+    ("case", "loaded", "required", "nothing_else", "triggering"),
+    [
+        (POSITIVE, ("imf-weo",), "pass", "pass", "pass"),
+        (POSITIVE, ("oda-crs", "imf-weo"), "pass", "pass", "pass"),
+        (POSITIVE, (), "fail", "pass", "fail"),
+        (POSITIVE, ("oda-crs",), "fail", "pass", "fail"),
+        (POSITIVE, ("imf-weo", "oda-dac1"), "pass", "fail", "fail"),
+        (NEGATIVE, (), "n/a", "pass", "pass"),
+        (NEGATIVE, ("imf-weo",), "n/a", "fail", "fail"),
+    ],
+)
+def test_score(case, loaded, required, nothing_else, triggering):
+    verdicts = {name: reason.value for name, reason in score(case, Trial(loaded=loaded)).items()}
+    assert verdicts == {
+        "loads_required": required,
+        "loads_nothing_else": nothing_else,
+        "triggering": triggering,
+    }
+
+
+CASES = """
+- {id: weo, invocation: implicit, skill: imf-weo, prompt: weo, why: w}
+- {id: none, invocation: negative, prompt: hello, why: w}
+"""
+
+
+def _main(monkeypatch, tmp_path, trials: dict[str, Trial], *args: str) -> int:
+    async def fake(prompt, **_):
+        return QUIET if prompt == run_module.PREFLIGHT_PROMPT else trials[prompt]
+
+    monkeypatch.setattr(run_module, "run_prompt", fake)
+    monkeypatch.setattr(run_module, "plugin_revision", lambda _: "abc")
+    cases = tmp_path / "cases.yaml"
+    cases.write_text(CASES, encoding="utf-8")
+    records = tmp_path / "runs"
+    return run_module.main(
+        ["--cases", str(cases), "--records", str(records), "--trials", "2", *args]
+    )
+
+
+HIT = Trial(loaded=("imf-weo",), listed=SKILLS, cost_usd=0.5, cli_version="1")
+QUIET = Trial(listed=SKILLS, cost_usd=0.25, cli_version="1")
+LOST = Trial(error="rate limited")
+
+
+@pytest.mark.parametrize(
+    ("trials", "code"),
+    [
+        ({"weo": HIT, "hello": QUIET}, 0),
+        ({"weo": QUIET, "hello": QUIET}, 1),
+        ({"weo": HIT, "hello": LOST}, 3),
+        ({"weo": QUIET, "hello": LOST}, 1),
+        ({"weo": HIT}, 2),
+    ],
+)
+def test_exit_code(monkeypatch, tmp_path, trials, code):
+    assert _main(monkeypatch, tmp_path, trials) == code
+
+
+def test_the_record_reads_back(monkeypatch, tmp_path, capsys):
+    _main(monkeypatch, tmp_path, {"weo": HIT, "hello": LOST})
+    (directory,) = (tmp_path / "runs" / "skills-triggering").iterdir()
+    run = read_run(directory)
+    assert [(result.case_id, result.trial) for result in run.results] == [
+        ("none", 1),
+        ("none", 2),
+        ("weo", 1),
+        ("weo", 2),
+    ]
+    assert {result.fault for result in run.results} == {None, FaultClass.INFRA}
+    assert run.manifest.environment["cost_usd"] == "1.0000"
+    assert _saved_case_ids(tmp_path) == ["none", "none", "weo", "weo"]
+    assert "lost none [1]: rate limited" in capsys.readouterr().out
+
+
+def _saved_case_ids(tmp_path) -> list[str]:
+    (outputs,) = (tmp_path / "runs" / "outputs").iterdir()
+    lines = outputs.read_text(encoding="utf-8").splitlines()
+    return sorted(json.loads(line)["case_id"] for line in lines)
+
+
+def test_a_selection_goes_under_its_own_suite(monkeypatch, tmp_path):
+    assert _main(monkeypatch, tmp_path, {"weo": HIT}, "--case", "we*") == 0
+    suites = {path.name for path in (tmp_path / "runs").iterdir()}
+    assert suites == {"outputs", "skills-triggering-selection"}
+
+
+def test_a_crash_keeps_the_finished_trials(monkeypatch, tmp_path):
+    assert _main(monkeypatch, tmp_path, {"weo": HIT}) == 2
+    assert _saved_case_ids(tmp_path) == ["weo", "weo"]
+
+
+def test_a_failed_first_session_stops_the_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(run_module, "PREFLIGHT_PROMPT", "check")
+    prompts = []
+
+    async def lost(prompt, **_):
+        prompts.append(prompt)
+        return LOST
+
+    monkeypatch.setattr(run_module, "run_prompt", lost)
+    monkeypatch.setattr(run_module, "plugin_revision", lambda _: "abc")
+    cases = tmp_path / "cases.yaml"
+    cases.write_text(CASES, encoding="utf-8")
+    assert run_module.main(["--cases", str(cases), "--records", str(tmp_path / "runs")]) == 2
+    assert prompts == ["check"]
+
+
+def test_unwritable_records_stop_the_run_before_any_session(monkeypatch, tmp_path):
+    (tmp_path / "runs").write_text("a file", encoding="utf-8")
+    monkeypatch.setattr(run_module, "preflight", None)
+    assert _main(monkeypatch, tmp_path, {}) == 2
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf"])
+def test_a_timeout_must_be_positive(value):
+    with pytest.raises(SystemExit) as stopped:
+        run_module.parser().parse_args(["--timeout", value])
+    assert stopped.value.code == 2
+
+
+def test_the_settings_reach_every_session(monkeypatch, tmp_path):
+    seen = []
+
+    async def fake(prompt, **settings):
+        seen.append((settings["model"], settings["timeout_s"], settings["expected"]))
+        # Each finished trial is on disk before the next session starts.
+        saved.append(len(_saved_case_ids(tmp_path)))
+        return replace(HIT, listing_truncated=True) if prompt == "weo" else QUIET
+
+    saved: list[int] = []
+    _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
+    shutil.rmtree(tmp_path / "runs")
+    monkeypatch.setattr(run_module, "run_prompt", fake)
+    args = ["--model", "other", "--timeout", "7", "--concurrency", "1", "--trials", "2"]
+    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    assert run_module.main([*args, *paths]) == 0
+    assert set(seen) == {("other", 7.0, frozenset(SKILLS))}
+    assert saved == [0, 0, 1, 2, 3]
+    (directory,) = (tmp_path / "runs" / "skills-triggering").iterdir()
+    settings = read_run(directory).manifest.environment
+    assert (settings["model"], settings["listing_truncated"]) == ("other", "true")
+
+
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_a_stop_signal_cancels_the_sessions(monkeypatch, tmp_path, number):
+    cancelled = []
+
+    async def slow(prompt, **_):
+        if prompt == run_module.PREFLIGHT_PROMPT:
+            return QUIET
+        os.kill(os.getpid(), number)
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.append(prompt)
+            raise
+
+    _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
+    shutil.rmtree(tmp_path / "runs")
+    monkeypatch.setattr(run_module, "run_prompt", slow)
+    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    # Background jobs and nohup start with a signal ignored, which would hide it here.
+    default = signal.default_int_handler if number == signal.SIGINT else signal.SIG_DFL
+    before = signal.signal(number, default)
+    try:
+        assert run_module.main(paths) == 2
+    finally:
+        signal.signal(number, before)
+    assert cancelled
+
+
+def test_a_run_under_nohup_survives_the_terminal(monkeypatch, tmp_path):
+    async def hang_up(prompt, **_):
+        os.kill(os.getpid(), signal.SIGHUP)
+        return QUIET
+
+    _main(monkeypatch, tmp_path, {"weo": HIT, "hello": QUIET})
+    shutil.rmtree(tmp_path / "runs")
+    monkeypatch.setattr(run_module, "run_prompt", hang_up)
+    paths = ["--cases", str(tmp_path / "cases.yaml"), "--records", str(tmp_path / "runs")]
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        assert run_module.main([*paths, "--case", "none"]) == 0
+    finally:
+        signal.signal(signal.SIGHUP, before)
+
+
+def test_a_glob_matching_nothing_is_a_setup_error(monkeypatch, tmp_path):
+    assert _main(monkeypatch, tmp_path, {}, "--case", "zzz") == 2
+
+
+def test_the_revision_marks_changed_skills(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+
+    git("init")
+    skill = tmp_path / "skills" / "a" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("one", encoding="utf-8")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "x")
+    clean = run_module.plugin_revision(tmp_path)
+    (tmp_path / "notes.md").write_text("elsewhere", encoding="utf-8")
+    assert run_module.plugin_revision(tmp_path) == clean
+    skill.write_text("two", encoding="utf-8")
+    assert run_module.plugin_revision(tmp_path) == f"{clean}-dirty"
