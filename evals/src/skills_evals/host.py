@@ -1,8 +1,8 @@
 """Run one prompt in headless Claude Code with the skills plugin and read what it loaded.
 
 Each session starts in an empty directory with the Skill tool alone, so a skill reaches the
-model only through the plugin's listing. Personal settings, environment variables that tune
-Claude Code, CLAUDE.md files, memory, hooks, MCP servers and Claude Code's bundled skills are off, except the built-in ``doctor`` and
+model only through the plugin's listing. Personal settings, most environment variables
+that start with CLAUDE, CLAUDE.md files, memory, hooks, MCP servers and Claude Code's bundled skills are off, except the built-in ``doctor`` and
 ``plugin-authoring``, which no setting removes. The session uses the caller's own Claude
 login.
 """
@@ -33,7 +33,11 @@ _DROPPED_ENV: Final = ("CLAUDE", "SLASH_COMMAND_TOOL_CHAR_BUDGET", "MAX_THINKING
 # The ones a session needs to log in or to reach its provider.
 _LOGIN_ENV: Final = (
     "CLAUDE_CONFIG_DIR",
-    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+    "CLAUDE_CODE_OAUTH_",
+    "CLAUDE_CODE_CUSTOM_OAUTH_URL",
+    "CLAUDE_CODE_CLIENT_",
+    "CLAUDE_CODE_CERT_STORE",
     "CLAUDE_CODE_USE_",
     "CLAUDE_CODE_SKIP_",
 )
