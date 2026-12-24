@@ -204,9 +204,14 @@ def test_a_shortened_listing_is_recorded(monkeypatch):
 
 
 def test_the_session_gets_the_isolation_environment(monkeypatch):
-    names = ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY")
+    monkeypatch.setenv("CLAUDE_CODE_EFFORT_LEVEL", "low")
+    names = (
+        "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+        "CLAUDE_CODE_EFFORT_LEVEL",
+    )
     script = f"import os, sys; sys.exit(str([os.environ.get(n) for n in {names}]))"
-    assert _run(monkeypatch, script).error.endswith("['1', '1']")
+    assert _run(monkeypatch, script).error.endswith("['1', '1', None]")
 
 
 def test_a_timeout_kills_the_session_and_keeps_what_it_did(monkeypatch, tmp_path):
