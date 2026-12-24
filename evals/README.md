@@ -11,11 +11,11 @@ just setup
 just check                              # lint, types and tests; calls no model
 just run                                # every case, three trials each
 just run --case 'imf-weo-*' --trials 1  # a selection
-just run --max-cost 5                   # stop starting sessions at about $5
+just run --max-cost 8                   # stop starting sessions at about $8
 just page                               # HTML page of every local run
 ```
 
-`just run` uses your own Claude login and its usage. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key instead. A full run is 79 sessions, and Claude Code put the cost of one on Claude Sonnet 5.6 at about $2.40 in December 2026. A rerun starts from the beginning.
+`just run` uses your own Claude login and its usage. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key instead. A full run is 163 sessions, and Claude Code put the cost of one on Claude Sonnet 5.6 at about $6 in December 2026. A rerun starts from the beginning.
 
 `--max-cost` stops new sessions once the finished ones have cost that many US dollars. Sessions already running finish, so a run can go over by up to `--concurrency` sessions. A session that reports no cost, such as one that timed out, counts as free, so the limit does not stop a run whose sessions all time out. A run stopped this way keeps its finished trials, prints no rates, writes no record and exits 2.
 
@@ -54,12 +54,14 @@ Cases live in `cases/triggering.yaml`.
 - `source` is `handwritten`, the default, or `user` for a real user question. This repository is public, so reword every user question first: change the country, the years and the phrasing, and keep the kind of request.
 - `why` says why the expectation is right.
 
-Skills described as "Load once X has been chosen" need prompts that name X.
+Every public skill needs at least one case, and CI fails without it. Skills described as "Load once X has been chosen" need prompts that name X or describe it, such as "the IMF's October forecasts" for the World Economic Outlook. Write some prompts without the usual acronyms, to test whether a skill recognises its subject.
+
+One explicit case is enough. No explicit case has failed so far, and every session already checks that all the skills are listed, so an explicit case for each skill would cost more than it shows.
 
 ## What it does not measure
 
 - Whether the answer is right. A model can answer well without loading a skill, and that trial still fails.
 - The plugin with its MCP server connected, or beside other plugins. With data tools available, a question such as which countries are at high risk of debt distress could rightly be answered from data. Claude Code's own `doctor` and `plugin-authoring` skills stay listed, since no setting removes them. A session that lists any other skill from outside this repository, or has any tool but `Skill`, counts as lost.
-- How people use the DFO. The prompts are written by hand, and the contextual ones read like requests to a colleague. Replace them with real user questions as the set grows.
+- How often people ask each kind of question. In a sample of real questions few named a dataset, so most prompts for skills that load once a dataset is chosen are handwritten. Many were follow-ups that depend on earlier messages, and every prompt here starts a new session.
 - The DFO assistant, where `search` names the skills.
 - Whether the results page's comparison is like for like when the model or effort changed. Compare runs of one model at one effort level.
