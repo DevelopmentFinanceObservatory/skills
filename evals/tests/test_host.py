@@ -136,8 +136,24 @@ def test_a_session_with_other_tools_is_lost(change):
 
 
 def test_personal_tuning_does_not_reach_the_session():
-    dropped = ("CLAUDECODE", "CLAUDE_CODE_EFFORT_LEVEL", "SLASH_COMMAND_TOOL_CHAR_BUDGET")
-    kept = ("PATH", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK")
+    dropped = (
+        "CLAUDECODE",
+        "CLAUDE_CODE_EFFORT_LEVEL",
+        "SLASH_COMMAND_TOOL_CHAR_BUDGET",
+        "MAX_THINKING_TOKENS",
+    )
+    kept = (
+        "PATH",
+        "ANTHROPIC_API_KEY",
+        "CLAUDE_CONFIG_DIR",
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_CUSTOM_OAUTH_URL",
+        "CLAUDE_CODE_CLIENT_CERT",
+        "CLAUDE_CODE_CERT_STORE",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
+    )
     env = session_env(dict.fromkeys([*dropped, *kept], "x"))
     assert set(env) == {*kept, "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"}
 
