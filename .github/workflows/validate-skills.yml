@@ -87,7 +87,8 @@ jobs:
         run: python scripts/validate_skills.py --ontology-mcf "$RUNNER_TEMP/ontology/dfo.mcf"
 
   # Lints, type checks and tests the eval project under evals/. It calls no
-  # model.
+  # model. The tests also load the eval cases against the skills on disk, so
+  # renaming a skill a case names fails here.
   evals:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
