@@ -86,6 +86,40 @@ jobs:
       - name: Validate every skill
         run: python scripts/validate_skills.py --ontology-mcf "$RUNNER_TEMP/ontology/dfo.mcf"
 
+  # Lints and type checks the eval project under evals/. It calls no
+  # model.
+  evals:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: 0.13.10
+          enable-cache: true
+          cache-dependency-glob: evals/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Ruff check
+        run: uv run --no-sync ruff check .
+
+      - name: Ruff format check
+        run: uv run --no-sync ruff format --check .
+
+      - name: Type check
+        run: uv run --no-sync ty check
+
   # actionlint runs from its image, pinned by multi-arch index digest, and
   # zizmor by release. zizmor runs offline, so the gate depends on no outside
   # advisory data. Dependabot ignores both pins. docs/development.md says how
@@ -109,12 +143,12 @@ jobs:
       - name: zizmor
         run: pipx run --spec zizmor==1.33.1 zizmor --offline .github
 
-  # The check the branch rulesets require. A skipped required check counts as
+  # The one check to require in the branch rulesets. A skipped required check counts as
   # passed, so this job carries no condition beyond the draft one, and it fails
   # when any job it needs failed, was cancelled or was skipped.
   ci:
     if: always() && github.event.pull_request.draft != true
-    needs: [validate, workflow-lint]
+    needs: [validate, evals, workflow-lint]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
