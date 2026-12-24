@@ -68,6 +68,7 @@ A plugin install updates from this repository. A copied folder or zip stays as i
 - `internal/skills/`: skills published on the DFO platform and left out of the install routes.
 - `template/`: a working skill to copy when you start a new one.
 - `scripts/` and `tests/`: the validator that CI runs on every skill, and the build script for the ChatGPT plugin package.
+- `evals/`: tests of whether the right skill loads for a prompt.
 - `.claude-plugin/`, `plugin.json`, `mcp.json`, `.mcp.json`: the plugin manifests for Claude, Codex, and ChatGPT.
 
 ## Documentation
@@ -81,4 +82,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-The code in `scripts/`, `tests/` and `.github/workflows/` is released under the MIT licence; see [LICENSE-CODE](LICENSE-CODE). Everything else, including the skills, is released under CC BY 4.0; see [LICENSE](LICENSE).
+The code in `scripts/`, `tests/`, `evals/` and `.github/workflows/` is released under the MIT licence; see [LICENSE-CODE](LICENSE-CODE). Everything else, including the skills, is released under CC BY 4.0; see [LICENSE](LICENSE).

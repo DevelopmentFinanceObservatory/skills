@@ -1,0 +1,21 @@
+# Skills eval commands. Run `just` to list them.
+
+set positional-arguments
+
+_default:
+    @just --list --unsorted
+
+# Install the package and dev dependencies into .venv
+setup:
+    uv sync
+
+# Lint and type check, as CI runs them. Calls no model
+check:
+    uv run ruff check .
+    uv run ruff format --check .
+    uv run ty check
+
+# Apply ruff fixes and formatting
+format:
+    uv run ruff check --fix .
+    uv run ruff format .

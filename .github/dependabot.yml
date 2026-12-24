@@ -1,5 +1,5 @@
 # Weekly updates for the workflow actions and the Python packages in
-# requirements-dev.txt and requirements-ontology.txt. A version update waits
+# requirements-dev.txt, requirements-ontology.txt and evals/uv.lock. A version update waits
 # until the release is seven days old, so a compromised release has a week to
 # be caught and pulled before it reaches CI. Security updates skip the wait.
 version: 2
@@ -43,3 +43,22 @@ updates:
     ignore:
       - dependency-name: uv-build
         versions: [">=0.12"]
+
+  - package-ecosystem: uv
+    directory: /evals
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      uv-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+      uv-major:
+        applies-to: version-updates
+        update-types: [major]
+        patterns: ["*"]
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
