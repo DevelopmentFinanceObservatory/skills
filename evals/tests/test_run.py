@@ -213,7 +213,7 @@ def test_the_digest_covers_what_a_case_tests_and_no_more():
     assert run_module.cases_digest([stricter, NEGATIVE]) != digest
 
 
-@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT])
 def test_a_stop_signal_cancels_the_sessions(monkeypatch, tmp_path, number):
     cancelled = []
 
