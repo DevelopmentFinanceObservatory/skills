@@ -40,7 +40,7 @@ python scripts/build_chatgpt_plugin.py
 `.github/workflows/validate-skills.yml` runs on every push to `dev` or `main` and on every pull request once it is ready for review. A draft pull request runs no job, and a new push to a pull request cancels its earlier run. The workflow has four jobs:
 
 - `validate` runs the validator's tests and the validator.
-- `evals` lints, type checks and tests the eval project under `evals/`. It calls no model.
+- `evals` lints, type checks and tests the eval project under `evals/`. It calls no model. [evals/README.md](../evals/README.md) says how to run the evals themselves.
 - `workflow-lint` runs actionlint and zizmor over `.github/`.
 - `ci` passes only when the other three pass. It is the one check the branch rulesets require.
 

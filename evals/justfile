@@ -20,3 +20,11 @@ check:
 format:
     uv run ruff check --fix .
     uv run ruff format .
+
+# Run the triggering cases on your own Claude login (live, costs usage)
+run *ARGS:
+    uv run skills-evals "$@"
+
+# Build the results page from every local run
+page:
+    uv run python -m dfo_evals.page --root runs --out runs/site/index.html
