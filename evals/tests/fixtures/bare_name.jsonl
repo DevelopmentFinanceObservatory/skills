@@ -1,0 +1,5 @@
+{"type": "system", "subtype": "init", "claude_code_version": "2.1.358", "skills": ["dfo:debt-concepts", "dfo:debt-ids", "dfo:debt-profile", "dfo:debt-sustainability", "dfo:imf-weo", "dfo:oda-channels", "dfo:oda-concepts", "dfo:oda-crs", "dfo:oda-dac1", "dfo:oda-dac2a", "dfo:oda-dac2b", "dfo:oda-dataset-selection", "dfo:oda-imputed-multilateral-sectors", "dfo:oda-measures", "doctor", "plugin-authoring"]}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_0146SvScE9Y6zRk2nqu3PhBW", "name": "Skill", "input": {"skill": "imf-weo"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_0146SvScE9Y6zRk2nqu3PhBW", "content": "Launching skill: imf-weo"}]}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}]}}
+{"type": "result", "subtype": "success", "is_error": false, "total_cost_usd": 0.0228268, "result": "done"}
