@@ -16,7 +16,7 @@ just page                               # HTML page of every local run
 
 `just run` uses your own Claude login and its usage. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key instead. A full run is 79 sessions, and Claude Code put the cost of one on Claude Sonnet 5.6 at about $2.40 in December 2026. Nothing caps the spending, and a rerun starts from the beginning.
 
-`--model` and `--effort` pick another model or effort level. The default effort is `medium`, Claude Code's own default for Sonnet 5.6. Sessions ignore your personal effort level and other Claude Code variables.
+`--model` and `--effort` pick another model or effort level. The default effort is `medium`, Claude Code's own default for Sonnet 5.6. Sessions ignore your personal effort level and most variables that start with `CLAUDE`, except the ones a login needs. Variables that start with `ANTHROPIC_` still apply.
 
 It prints pass rates by invocation and by skill, then each trial that did not pass. It exits 0 when every trial passed, 1 when one failed, 2 on a setup error, a crash or a stop signal, and 3 when nothing failed but a session was lost, for example to a rate limit or timeout. A short session runs first and stops the run if the login, the model or the plugin does not work. Lost sessions are left out of the rates.
 
