@@ -42,7 +42,7 @@ python scripts/build_chatgpt_plugin.py
 - `validate` runs the validator's tests and the validator.
 - `evals` lints, type checks and tests the eval project under `evals/`. It calls no model. [evals/README.md](../evals/README.md) says how to run the evals themselves.
 - `workflow-lint` runs actionlint and zizmor over `.github/`.
-- `ci` passes only when the other three pass. It is the one check the branch rulesets require.
+- `ci` passes only when the other three pass. It is the one check to require in the branch rulesets.
 
 `validate` also compiles the DFO ontology and fails an `applies_to` entry that is not a node in it. It installs the compiler from the public `DevelopmentFinanceObservatory/ontology` repository at the commit named by `DFO_ONTOLOGY_REF` in the workflow file, with `--no-deps`. The compiler's dependencies and its build backend come from `requirements-ontology.txt`, which pins each one by version and hash. `pip check` fails the job when the compiler needs a package the file lacks.
 
@@ -81,7 +81,7 @@ docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sh
 uvx zizmor==1.33.1 --offline .github
 ```
 
-Dependabot proposes weekly updates to the workflow actions, both requirements files and `evals/uv.lock`. A version update waits until the release is seven days old. A Dependabot security update skips that wait. The compile command applies the same seven-day gate to a manual refresh, so a security fix younger than that needs a shorter `--exclude-newer`. Dependabot ignores the actionlint image digest and the zizmor version, which sit inside `run:` commands, so bump those two by hand, in the workflow and in the commands above. Take the digest from `docker buildx imagetools inspect rhysd/actionlint:<version>`.
+Dependabot proposes weekly updates to the workflow actions, both requirements files and `evals/uv.lock`. A version update waits until the release is seven days old. A Dependabot security update skips that wait, but `exclude-newer` in `evals/pyproject.toml` still holds a release back from `evals/uv.lock` for three days. The comment there says how to let one package through. The compile command applies the same seven-day gate to a manual refresh, so a security fix younger than that needs a shorter `--exclude-newer`. Dependabot ignores the actionlint image digest and the zizmor version, which sit inside `run:` commands, so bump those two by hand, in the workflow and in the commands above. The uv version in the `evals` job is also bumped by hand. Take the digest from `docker buildx imagetools inspect rhysd/actionlint:<version>`.
 
 ## What the validator enforces
 
