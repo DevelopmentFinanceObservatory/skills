@@ -53,6 +53,11 @@ EXIT_FINDINGS: Final = 1
 EXIT_CRASH: Final = 2
 EXIT_INFRA: Final = 3
 
+
+class CostLimitError(Exception):
+    """The run reached its cost limit before every trial had started."""
+
+
 type Report = EvaluationReport[str, Trial, TriggerCase]
 
 
@@ -72,6 +77,14 @@ def _positive_seconds(value: str) -> float:
     return seconds
 
 
+def _positive_usd(value: str) -> float:
+    """Parse an argument that must be a finite amount above 0."""
+    amount = float(value)
+    if not math.isfinite(amount) or amount <= 0:
+        raise argparse.ArgumentTypeError(f"{value} is not a positive amount")
+    return amount
+
+
 def parser() -> argparse.ArgumentParser:
     """Return the command's argument parser."""
     result = argparse.ArgumentParser(description="Test which skills load for each prompt.")
@@ -82,6 +95,9 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--concurrency", type=_positive_int, default=DEFAULT_CONCURRENCY)
     result.add_argument(
         "--timeout", type=_positive_seconds, default=DEFAULT_TIMEOUT_S, help="per session, s"
+    )
+    result.add_argument(
+        "--max-cost", type=_positive_usd, help="start no session once the run has cost this, USD"
     )
     result.add_argument("--plugin-dir", type=Path, default=_PROJECT.parent)
     result.add_argument("--cases", type=Path, default=_PROJECT / "cases" / "triggering.yaml")
@@ -127,8 +143,15 @@ def _fault(case: AnyReportCase | AnyReportCaseFailure) -> FaultClass | None:
 
 
 def raise_on_crash(report: Report) -> None:
-    """Raise when a task or evaluator raised, since that is a fault in this code."""
-    messages = [f"{failure.name}: {failure.error_message}" for failure in report.failures]
+    """Raise when a task or evaluator raised, since that is a fault in this code.
+
+    A trial the cost limit skipped is not a crash.
+    """
+    messages = [
+        f"{failure.name}: {failure.error_message}"
+        for failure in report.failures
+        if not failure.error_message.startswith(CostLimitError.__name__)
+    ]
     messages += [
         f"{case.name}: {failure.error_message}"
         for case in report.cases
@@ -164,12 +187,14 @@ def environment(
 
 
 def cases_digest(cases: Sequence[TriggerCase]) -> str:
-    """Return a digest of what the cases test, whatever their order and their ``why``.
+    """Return a digest of what the cases test, whatever their order, ``why`` and ``source``.
 
     The results page compares two runs only when their digests match.
     """
     ordered = sorted(cases, key=lambda case: case.id)
-    return input_digest([case.model_dump(mode="json", exclude={"why"}) for case in ordered])
+    return input_digest(
+        [case.model_dump(mode="json", exclude={"why", "source"}) for case in ordered]
+    )
 
 
 def exit_code(run: Run) -> int:
@@ -245,10 +270,17 @@ async def execute(args: argparse.Namespace) -> int:
     # Mode "x" refuses a second run started in the same second, before it spends anything.
     with outputs.open("x", encoding="utf-8") as handle:
         first = await preflight(ask)
+        spent = first.cost_usd or 0.0
+        skipped = 0
 
         async def task(prompt: str) -> Trial:
-            """Run one trial and save it."""
+            """Run one trial and save it, unless the run has reached its cost limit."""
+            nonlocal spent, skipped
+            if args.max_cost is not None and spent >= args.max_cost:
+                skipped += 1
+                raise CostLimitError
             trial = await ask(prompt)
+            spent += trial.cost_usd or 0.0
             line = {"case_id": case_ids[prompt], **settings, **asdict(trial)}
             handle.write(json.dumps(line) + "\n")
             handle.flush()
@@ -263,6 +295,11 @@ async def execute(args: argparse.Namespace) -> int:
             progress=sys.stderr.isatty(),
         )
     raise_on_crash(report)
+    if skipped:
+        raise CostLimitError(
+            f"stopped at ${spent:.2f}, the limit being ${args.max_cost:.2f}, with {skipped} "
+            f"trial(s) not run; the finished ones are in {outputs}"
+        )
     run = run_from_report(
         report=report,
         manifest=RunManifest(
@@ -287,6 +324,8 @@ async def execute(args: argparse.Namespace) -> int:
     record = write_run(root=args.records, run=run)
     print(render(run))
     print(f"record: {record}")
+    if untested := sorted(skills - {case.skill for case in every_case}):
+        print(f"skills without a case: {', '.join(untested)}")
     return exit_code(run)
 
 
@@ -308,6 +347,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(_stoppable(execute(args)))
     except (asyncio.CancelledError, KeyboardInterrupt):
         print("stopped by a signal; finished trials are saved", file=sys.stderr)
+        return EXIT_CRASH
+    except CostLimitError as error:
+        print(error, file=sys.stderr)
         return EXIT_CRASH
     except Exception:
         traceback.print_exc()

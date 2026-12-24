@@ -130,6 +130,41 @@ def test_a_crash_keeps_the_finished_trials(monkeypatch, tmp_path):
     assert _saved_case_ids(tmp_path) == ["weo", "weo"]
 
 
+def test_the_cost_limit_stops_new_sessions(monkeypatch, tmp_path, capsys):
+    # The first session costs 0.25 and each trial of this case 0.5, so the second is not run.
+    args = ("--case", "weo", "--concurrency", "1", "--max-cost", "0.75")
+    assert _main(monkeypatch, tmp_path, {"weo": HIT}, *args) == 2
+    assert _saved_case_ids(tmp_path) == ["weo"]
+    assert {path.name for path in (tmp_path / "runs").iterdir()} == {"outputs"}
+    error = capsys.readouterr().err
+    assert "stopped at $0.75" in error
+    assert "1 trial(s) not run" in error
+
+
+def test_a_limit_the_run_reaches_on_its_last_trial_keeps_the_record(monkeypatch, tmp_path):
+    args = ("--case", "weo", "--concurrency", "1", "--max-cost", "1.25")
+    assert _main(monkeypatch, tmp_path, {"weo": HIT}, *args) == 0
+
+
+def test_a_crash_is_reported_when_the_cost_limit_is_reached_too(monkeypatch, tmp_path, capsys):
+    # "weo" has no trial, so both of its trials raise KeyError before "hello" reaches the limit.
+    args = ("--concurrency", "1", "--max-cost", "0.5")
+    assert _main(monkeypatch, tmp_path, {"hello": QUIET}, *args) == 2
+    error = capsys.readouterr().err
+    assert "2 trial(s) crashed" in error
+    assert "KeyError" in error
+
+
+def test_skills_without_a_case_are_listed(monkeypatch, tmp_path, capsys):
+    _paths(tmp_path)
+    extra = tmp_path / "plugin" / "skills" / "oda-crs" / "SKILL.md"
+    extra.parent.mkdir(parents=True)
+    extra.write_text("a skill", encoding="utf-8")
+    # The whole file counts, so a selection does not list the skills it left out.
+    _main(monkeypatch, tmp_path, {"hello": QUIET}, "--case", "none")
+    assert "skills without a case: oda-crs\n" in capsys.readouterr().out
+
+
 def test_a_failed_first_session_stops_the_run(monkeypatch, tmp_path):
     monkeypatch.setattr(run_module, "PREFLIGHT_PROMPT", "check")
     prompts = []
@@ -150,10 +185,11 @@ def test_unwritable_records_stop_the_run_before_any_session(monkeypatch, tmp_pat
     assert _main(monkeypatch, tmp_path, {}) == 2
 
 
+@pytest.mark.parametrize("option", ["--timeout", "--max-cost"])
 @pytest.mark.parametrize("value", ["0", "-1", "nan", "inf"])
-def test_a_timeout_must_be_positive(value):
+def test_a_timeout_and_a_cost_limit_must_be_positive(option, value):
     with pytest.raises(SystemExit) as stopped:
-        run_module.parser().parse_args(["--timeout", value])
+        run_module.parser().parse_args([option, value])
     assert stopped.value.code == 2
 
 
@@ -207,7 +243,7 @@ def test_a_reader_that_has_gone_does_not_cost_the_record(monkeypatch, tmp_path):
 
 def test_the_digest_covers_what_a_case_tests_and_no_more():
     digest = run_module.cases_digest([POSITIVE, NEGATIVE])
-    reworded = POSITIVE.model_copy(update={"why": "other"})
+    reworded = POSITIVE.model_copy(update={"why": "other", "source": "user"})
     assert run_module.cases_digest([NEGATIVE, reworded]) == digest
     stricter = POSITIVE.model_copy(update={"also_allowed": ()})
     assert run_module.cases_digest([stricter, NEGATIVE]) != digest

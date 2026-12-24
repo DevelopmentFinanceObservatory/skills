@@ -21,12 +21,20 @@ class Invocation(StrEnum):
     NEGATIVE = "negative"
 
 
+class Source(StrEnum):
+    """Where a prompt came from."""
+
+    HANDWRITTEN = "handwritten"
+    USER = "user"
+
+
 class TriggerCase(BaseModel):
     """One prompt and what it should load.
 
     Attributes:
         skill: The skill that must load, or None on a negative.
         also_allowed: Skills that may load beside it without failing the case.
+        source: Whether we wrote the prompt or reworded a real user question.
         why: Why this is the right expectation.
     """
 
@@ -36,6 +44,7 @@ class TriggerCase(BaseModel):
     invocation: Invocation
     skill: str | None = None
     also_allowed: tuple[str, ...] = ()
+    source: Source = Source.HANDWRITTEN
     prompt: NonEmptyStr
     why: NonEmptyStr
 
@@ -57,8 +66,8 @@ class TriggerCase(BaseModel):
     @property
     def tags(self) -> tuple[str, ...]:
         """The groups the case is reported under."""
-        invocation = f"invocation:{self.invocation.value}"
-        return (invocation,) if self.skill is None else (invocation, f"skill:{self.skill}")
+        tags = (f"invocation:{self.invocation.value}", f"source:{self.source.value}")
+        return tags if self.skill is None else (*tags, f"skill:{self.skill}")
 
 
 _CASES: Final = TypeAdapter(list[TriggerCase])
