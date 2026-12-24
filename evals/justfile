@@ -9,11 +9,12 @@ _default:
 setup:
     uv sync
 
-# Lint and type check, as CI runs them. Calls no model
+# Lint, type check and tests, as CI runs them. Calls no model
 check:
     uv run ruff check .
     uv run ruff format --check .
     uv run ty check
+    uv run pytest
 
 # Apply ruff fixes and formatting
 format:

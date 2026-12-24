@@ -86,7 +86,7 @@ jobs:
       - name: Validate every skill
         run: python scripts/validate_skills.py --ontology-mcf "$RUNNER_TEMP/ontology/dfo.mcf"
 
-  # Lints and type checks the eval project under evals/. It calls no
+  # Lints, type checks and tests the eval project under evals/. It calls no
   # model.
   evals:
     if: github.event.pull_request.draft != true
@@ -119,6 +119,9 @@ jobs:
 
       - name: Type check
         run: uv run --no-sync ty check
+
+      - name: Test
+        run: uv run --no-sync pytest
 
   # actionlint runs from its image, pinned by multi-arch index digest, and
   # zizmor by release. zizmor runs offline, so the gate depends on no outside
