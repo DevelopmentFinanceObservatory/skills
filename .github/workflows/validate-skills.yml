@@ -43,7 +43,7 @@ permissions:
   contents: read
 
 env:
-  DFO_ONTOLOGY_REF: 56a4d77084ab15f0814bdaae1dc39d5d97ee6355
+  DFO_ONTOLOGY_REF: d38d2bc9bcd03fbe2100c1e0a1a1669442e96538
 
 jobs:
   validate:
