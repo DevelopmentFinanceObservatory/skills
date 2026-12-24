@@ -291,10 +291,10 @@ async def execute(args: argparse.Namespace) -> int:
 
 
 async def _stoppable(work: Coroutine[Any, Any, int]) -> int:
-    """Await work, cancelling it on SIGTERM or SIGHUP so that its sessions are killed."""
+    """Await work, cancelling it on a stop signal so that its sessions are killed."""
     task = asyncio.ensure_future(work)
     loop = asyncio.get_running_loop()
-    for number in (signal.SIGTERM, signal.SIGHUP):
+    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         # nohup starts a process with SIGHUP ignored, so that it outlives the terminal.
         if signal.getsignal(number) is not signal.SIG_IGN:
             loop.add_signal_handler(number, task.cancel)
