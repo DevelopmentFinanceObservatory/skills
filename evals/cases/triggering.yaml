@@ -4,7 +4,7 @@
 - id: debt-sustainability-explicit
   invocation: explicit
   skill: debt-sustainability
-  also_allowed: [debt-concepts, debt-profile, debt-ids]
+  also_allowed: [debt-concepts, debt-profile]
   prompt: Use the debt-sustainability skill to explain what Ghana's risk rating means.
   why: The prompt names the skill.
 - id: debt-sustainability-implicit-1
@@ -16,13 +16,13 @@
 - id: debt-sustainability-implicit-2
   invocation: implicit
   skill: debt-sustainability
-  also_allowed: [debt-concepts, debt-profile, debt-ids]
+  also_allowed: [debt-concepts, debt-profile]
   prompt: Which low-income countries are at high risk of debt distress?
   why: The skill carries the IMF list of ratings. With data tools connected, answering from data could be right too.
 - id: debt-sustainability-contextual-1
   invocation: contextual
   skill: debt-sustainability
-  also_allowed: [debt-concepts, debt-profile, debt-ids]
+  also_allowed: [debt-concepts, debt-profile]
   prompt: >-
     I'm editing an op-ed that has to go to the paper tonight and I've already cut 200 words. The author writes that Kenya is "rated high risk, so it is going to default". Our press officer is nervous about that line. Is it fair, or should I soften it?
   why: The line confuses a risk rating with a forecast of default, which the skill separates.
@@ -38,7 +38,7 @@
 - id: oda-measures-explicit
   invocation: explicit
   skill: oda-measures
-  also_allowed: [oda-concepts, oda-dac1, oda-dataset-selection]
+  also_allowed: [oda-concepts]
   prompt: Use the oda-measures skill to explain the difference between commitments and disbursements.
   why: The prompt names the skill.
 - id: oda-measures-implicit-1
@@ -72,7 +72,7 @@
 - id: oda-dataset-selection-explicit
   invocation: explicit
   skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures]
+  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-imputed-multilateral-sectors]
   prompt: Use the oda-dataset-selection skill to tell me where to find German aid to Kenya by sector.
   why: The prompt names the skill.
 - id: oda-dataset-selection-implicit-1
@@ -84,13 +84,13 @@
 - id: oda-dataset-selection-implicit-2
   invocation: implicit
   skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-imputed-multilateral-sectors]
+  also_allowed: [oda-crs, oda-dac2a, oda-channels, oda-measures]
   prompt: Where should I look for the total aid Malawi receives from all donors, multilateral agencies included?
   why: The prompt asks for a source and names none.
 - id: oda-dataset-selection-contextual-1
   invocation: contextual
   skill: oda-dataset-selection
-  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-concepts]
+  also_allowed: [oda-crs, oda-dac1, oda-dac2a, oda-channels, oda-measures, oda-concepts, oda-imputed-multilateral-sectors]
   prompt: >-
     I'm new on the team and my manager is on leave until January. She left me a note saying "pull Canada's total aid as a share of national income and its health aid to Senegal", and the OECD site has about five tables that all look the same. Do both numbers come from one place?
   why: The two figures need different datasets, which is what the skill sorts out.
