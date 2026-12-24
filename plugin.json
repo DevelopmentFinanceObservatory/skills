@@ -57,26 +57,26 @@
             {
               "description": "Line chart of a debt stock",
               "prompt": "Chart Kenya's external debt stock since 2010.",
-              "tools_triggered": "search, get_data, write_component",
+              "tools_triggered": "search, get_data, chart",
               "expected_behavior": "The assistant draws a single-line chart for Kenya from 2010 to 2024 and cites World Bank International Debt Statistics. The chart's first and last points are about 8.9 and 42.9 billion US dollars."
             },
             {
               "description": "Ranking against a ratio",
               "prompt": "Rank donors by ODA as a share of national income in 2024.",
-              "tools_triggered": "search, get_data, rank, write_component",
+              "tools_triggered": "search, get_data, run_steps, chart",
               "expected_behavior": "The assistant ranks the donors DFO holds for 2024 and puts Norway (about 1.02%) and Luxembourg (about 1.00%) first. It shows the top donors as a bar chart in percent of GNI, and the list can include donors outside the DAC, such as Türkiye."
             },
             {
               "description": "Change over a period",
               "prompt": "How did France's net ODA disbursements change between 2015 and 2023?",
-              "tools_triggered": "search, get_data, growth",
+              "tools_triggered": "search, get_data, run_steps",
               "expected_behavior": "The assistant reports the change in net disbursements, a rise of about three quarters, from about US$9.0 billion in 2015 to about US$15.9 billion in 2023, and cites OECD DAC1. It says the figures are in current dollars, so exchange-rate and price effects are included. The OECD revises DAC1 between releases, so the end values can differ slightly."
             },
             {
               "description": "Dataset coverage and caveats",
               "prompt": "Which DFO datasets cover sovereign debt, and what should I know before comparing countries' debt?",
-              "tools_triggered": "sources, search, get_skill",
-              "expected_behavior": "The assistant names the World Bank International Debt Statistics as the main debt dataset, cites its publisher, years and licence from the sources tool, and lists at least two comparison cautions from the skill. It does not invent a dataset the catalogue omits."
+              "tools_triggered": "describe, search, get_skill",
+              "expected_behavior": "The assistant names the World Bank International Debt Statistics as the main debt dataset, cites its publisher, years and licence from describe, and lists at least two comparison cautions from the skill. It does not invent a dataset the catalogue omits."
             }
           ],
           "negative": [
